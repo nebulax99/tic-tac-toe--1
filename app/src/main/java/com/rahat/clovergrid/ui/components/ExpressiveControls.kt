@@ -363,6 +363,7 @@ fun ExpressivePillNavBar(
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
 
+    if (tabs.isEmpty()) return
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
     var isDragging by remember { mutableIntStateOf(0) }
     var dragFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }

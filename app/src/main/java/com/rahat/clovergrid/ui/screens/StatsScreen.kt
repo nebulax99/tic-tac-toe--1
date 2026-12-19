@@ -234,7 +234,7 @@ fun StatsScreen(
             modeStats
         } else {
             BoardVariant.entries.map { variant ->
-                ModeStats(variant = variant, wins = 0, losses = 0, draws = 0, currentStreak = 0)
+                ModeStats(winsX = 0, winsO = 0, draws = 0, currentStreak = 0, variant = variant)
             }
         }
 
@@ -579,8 +579,8 @@ private fun AchievementBadgeCard(
 ) {
     val palette = LocalExpressivePalette.current
     val unlocked = progress.unlocked
-    val fraction = if (def.target > 0) {
-        (progress.current.toFloat() / def.target.toFloat()).coerceIn(0f, 1f)
+    val fraction = if (def.targetProgress > 0) {
+        (progress.current.toFloat() / def.targetProgress.toFloat()).coerceIn(0f, 1f)
     } else {
         if (unlocked) 1f else 0f
     }
@@ -626,7 +626,7 @@ private fun AchievementBadgeCard(
                 }
             }
             Text(
-                text = "${progress.current.coerceAtMost(def.target)}/${def.target}",
+                text = "${progress.current.coerceAtMost(def.targetProgress)}/${def.targetProgress}",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
@@ -644,7 +644,7 @@ private fun AchievementBadgeCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (isBengali && def.descriptionBn.isNotBlank()) def.descriptionBn else def.description,
+                text = if (isBengali && def.descBn.isNotBlank()) def.descBn else def.descEn,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -683,8 +683,8 @@ private fun MatchHistoryRow(
         Player.O -> if (isBengali) "O জিতেছে" else "O Won"
         Player.NONE -> if (isBengali) "ড্র" else "Draw"
     }
-    val formattedDate = remember(match.timestampMillis) {
-        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(match.timestampMillis))
+    val formattedDate = remember(match.timestampMs) {
+        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(match.timestampMs))
     }
 
     ConnectedListGroupItem(

@@ -13,6 +13,7 @@ import android.view.View
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -124,14 +125,18 @@ class FeedbackManager(context: Context? = null) {
     fun playSound(effect: SoundEffect) {
         if (released || !soundEnabled || soundVolume <= 0.005f) return
         val volumeSnapshot = soundVolume
-        executor.execute {
-            if (released) return@execute
-            try {
-                val samples = pcmCache.getOrPut(effect) { synthesize(effect) }
-                playPcm(samples, volumeSnapshot)
-            } catch (_: Throwable) {
-                // Gracefully ignore audio hardware/focus issues on constrained devices or tests.
+        try {
+            executor.execute {
+                if (released) return@execute
+                try {
+                    val samples = pcmCache.getOrPut(effect) { synthesize(effect) }
+                    playPcm(samples, volumeSnapshot)
+                } catch (_: Throwable) {
+                    // Gracefully ignore audio hardware/focus issues on constrained devices or tests.
+                }
             }
+        } catch (_: RejectedExecutionException) {
+            // Safely ignore sounds queued concurrently with release().
         }
     }
 

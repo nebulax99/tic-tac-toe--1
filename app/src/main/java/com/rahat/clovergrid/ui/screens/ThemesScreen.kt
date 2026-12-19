@@ -568,14 +568,8 @@ private fun BoardStyleChipCard(
     }
 }
 
-internal fun pieceStyleLabel(style: PieceStyle, isBengali: Boolean): String = when (style.ordinal) {
-    0 -> if (isBengali) "ক্লাসিক" else "Classic"
-    1 -> if (isBengali) "নরম রাউন্ড" else "Soft Rounded"
-    2 -> if (isBengali) "নিয়ন গ্লো" else "Neon Glow"
-    3 -> if (isBengali) "বোটানিক্যাল" else "Botanical"
-    4 -> if (isBengali) "ক্যালিগ্রাফিক" else "Calligraphic"
-    else -> if (isBengali) "মিনিমাল ডট" else "Minimal Dot"
-}
+internal fun pieceStyleLabel(style: PieceStyle, isBengali: Boolean): String =
+    style.label(if (isBengali) AppLanguage.BENGALI else AppLanguage.ENGLISH)
 
 internal fun boardStyleLabel(style: BoardStyle, isBengali: Boolean): String = when (style) {
     BoardStyle.SOFT_TONAL -> if (isBengali) "সফট টোনাল" else "Soft Tonal"

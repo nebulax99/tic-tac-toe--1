@@ -255,9 +255,10 @@ private fun CloverGridApp(
         }
 
         // Match Replay Modal Sheet
-        if (replayMatch != null) {
+        val activeReplay = replayMatch
+        if (activeReplay != null) {
             ReplaySheet(
-                match = replayMatch,
+                match = activeReplay,
                 pieceStyle = state.settings.pieceStyle,
                 boardStyle = state.settings.boardStyle,
                 language = state.settings.language,

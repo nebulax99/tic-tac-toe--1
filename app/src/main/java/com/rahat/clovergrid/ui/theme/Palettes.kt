@@ -391,7 +391,9 @@ object CloverPalettes {
         id = "sunflower",
         nameEn = "Sunflower",
         nameBn = "সূর্যমুখী",
-        primary = Color(0xFFCA8A04),
+        primary = Color(0xFFCA8A04,
+        darkTextOverride = Color(0xFF1F1600)
+    ),
         heroEnd = Color(0xFFFEF08A),
         surface = Color(0xFFFEFCE8),
         highlight = Color(0xFFE0F2FE),

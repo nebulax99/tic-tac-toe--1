@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -130,6 +131,10 @@ fun GameScreen(
     val isBengali = language == AppLanguage.BENGALI
     val isFinished = uiState.winResult != null
     val isWin = uiState.winResult?.winner != null && uiState.winResult.winner != Player.NONE
+    var confettiTrigger by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isWin) {
+        if (isWin) confettiTrigger++
+    }
     val boardSize = uiState.variant.boardSize
 
     val playerXColor = palette.playerXColor
@@ -455,7 +460,7 @@ fun GameScreen(
 
         // Full-screen celebratory confetti overlay on decisive win
         ConfettiCanvas(
-            active = isWin,
+            trigger = confettiTrigger,
             colors = confettiColors,
             modifier = Modifier.fillMaxSize(),
         )

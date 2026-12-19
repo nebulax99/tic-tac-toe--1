@@ -215,13 +215,14 @@ val CloverMaterialShapes: Shapes = Shapes(
  * @param reducedMotion When `true`, bypasses spring bounce and uses a subtle static response.
  */
 fun Modifier.expressivePress(
-    interactionSource: MutableInteractionSource,
+    interactionSource: MutableInteractionSource? = null,
     enabled: Boolean = true,
     pressedScale: Float = 0.94f,
     enableHaptics: Boolean = false,
     reducedMotion: Boolean = false,
 ): Modifier = composed {
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val effectiveInteraction = interactionSource ?: remember { MutableInteractionSource() }
+    val isPressed by effectiveInteraction.collectIsPressedAsState()
     val view = LocalView.current
 
     LaunchedEffect(isPressed, enabled, enableHaptics) {

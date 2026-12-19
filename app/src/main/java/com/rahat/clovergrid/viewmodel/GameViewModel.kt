@@ -22,6 +22,7 @@ import com.rahat.clovergrid.data.MoveRecord
 import com.rahat.clovergrid.data.PieceStyle
 import com.rahat.clovergrid.data.Player
 import com.rahat.clovergrid.data.UserSettings
+import com.rahat.clovergrid.data.buildStatsKey
 import com.rahat.clovergrid.engine.AchievementsEngine
 import com.rahat.clovergrid.engine.AiEngine
 import com.rahat.clovergrid.engine.GameEngine
@@ -50,6 +51,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var oQueue: List<Int> = emptyList()
 
     private var aiJob: Job? = null
+    private var hintJob: Job? = null
     private var bannerJob: Job? = null
 
     private fun createInitialState(): GameUiState {
@@ -252,7 +254,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 winResult.isDraw -> prev.copy(
                     draws = prev.draws + 1,
                     currentStreak = 0,
-                    totalMoves = prev.totalMoves + matchMoves
+                    totalMoves = prev.totalMoves + matchMoves,
+                    variant = current.variant
                 )
                 winResult.winner == Player.X -> {
                     val newStreak = prev.currentStreak + 1
@@ -263,13 +266,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         currentStreak = newStreak,
                         bestStreak = best,
                         totalMoves = prev.totalMoves + matchMoves,
-                        fastestWinMoves = fastest
+                        fastestWinMoves = fastest,
+                        variant = current.variant
                     )
                 }
                 else -> prev.copy(
                     winsO = prev.winsO + 1,
                     currentStreak = 0,
-                    totalMoves = prev.totalMoves + matchMoves
+                    totalMoves = prev.totalMoves + matchMoves,
+                    variant = current.variant
                 )
             }
             statsByKey = statsByKey.toMutableMap().apply { put(statsKey, updatedModeStats) }
@@ -286,7 +291,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 timestampMs = System.currentTimeMillis(),
                 moves = newMoves,
                 playerXName = current.settings.playerXName,
-                playerOName = if (current.mode == GameMode.VS_AI) "AI (${current.difficulty.name})" else current.settings.playerOName
+                playerOName = if (current.mode == GameMode.VS_AI) "AI (${current.difficulty.name})" else current.settings.playerOName,
+                winningLine = winResult.winningLine
             )
             history = repository.addMatchSummary(history, summary)
 
@@ -359,13 +365,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun undoMove(view: View? = null) {
         val state = _uiState.value
-        if (state.moves.isEmpty() || state.isAiThinking) return
+        if (state.moves.isEmpty() || state.isAiThinking || state.winResult != null) return
         feedbackManager.playFeedback(SoundEffect.UNDO_WHOOSH, HapticPattern.UNDO, view)
         aiJob?.cancel()
 
         val stepsToUndo = if (state.mode == GameMode.VS_AI && state.moves.size >= 2 && state.activePlayer == Player.X && state.winResult == null) 2 else 1
         var board = state.board
         var moves = state.moves
+        var lastActivePlayer: Player? = null
         val popped = mutableListOf<MoveRecord>()
 
         repeat(stepsToUndo.coerceAtMost(moves.size)) {
@@ -379,13 +386,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             undone.undoneMove?.let { popped.add(0, it) }
             board = undone.board
             moves = undone.moves
+            lastActivePlayer = undone.activePlayer
             xQueue = undone.xQueue
             oQueue = undone.oQueue
         }
 
         val fadingX = if (state.variant.isDecayMode) GameEngine.computeDecayNextToExpire(xQueue) else null
         val fadingO = if (state.variant.isDecayMode) GameEngine.computeDecayNextToExpire(oQueue) else null
-        val nextActive = if (moves.isEmpty()) Player.X else moves.last().player.other()
+        val nextActive = lastActivePlayer ?: if (moves.isEmpty()) Player.X else moves.last().player.other()
 
         _uiState.update {
             it.copy(
@@ -410,7 +418,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val xq = xQueue
         val oq = oQueue
-        viewModelScope.launch {
+        val expectedMoves = state.moves.size
+        val expectedVariant = state.variant
+        hintJob?.cancel()
+        hintJob = viewModelScope.launch {
             val best = withContext(Dispatchers.Default) {
                 AiEngine.getBestMoveHint(
                     board = state.board,
@@ -420,7 +431,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     oQueue = oq
                 )
             }
-            _uiState.update { it.copy(hintIndex = best) }
+            _uiState.update { cur ->
+                if (cur.winResult == null && cur.moves.size == expectedMoves && cur.variant == expectedVariant) {
+                    cur.copy(hintIndex = best)
+                } else cur
+            }
         }
     }
 
@@ -517,7 +532,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun statsKeyFor(mode: GameMode, variant: BoardVariant, difficulty: Difficulty): String {
-        return "${mode.name}|${variant.name}|${difficulty.name}"
+        return buildStatsKey(mode, variant, difficulty)
     }
 
     override fun onCleared() {

@@ -298,7 +298,8 @@ data class ModeStats(
     val currentStreak: Int = 0,
     val bestStreak: Int = 0,
     val totalMoves: Int = 0,
-    val fastestWinMoves: Int = 0
+    val fastestWinMoves: Int = 0,
+    val variant: BoardVariant = BoardVariant.CLASSIC_3X3
 ) {
     val wins: Int
         get() = winsX
@@ -429,7 +430,7 @@ data class GameUiState(
         get() = if (activePlayer == Player.X) fadingXIndex else fadingOIndex
 
     val currentStreak: Int
-        get() = statsByKey["${mode.name}|${variant.name}|${difficulty.name}"]?.currentStreak ?: 0
+        get() = statsByKey[buildStatsKey(mode, variant, difficulty)]?.currentStreak ?: 0
 
     val canUndo: Boolean
         get() = moves.isNotEmpty() && !isAiThinking

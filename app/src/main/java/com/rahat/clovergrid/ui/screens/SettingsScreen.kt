@@ -168,11 +168,11 @@ fun SettingsScreen(
                 index = 3,
                 count = 4,
                 title = if (isBengali) "হ্যাপটিক তীব্রতা" else "Haptic Intensity",
-                subtitle = "${(settings.hapticIntensity * 100f).roundToInt()}%",
+                subtitle = "${(settings.hapticsIntensity * 100f).roundToInt()}%",
                 trailingContent = {
                     Slider(
-                        value = settings.hapticIntensity,
-                        onValueChange = { onSettingsChange(settings.copy(hapticIntensity = it)) },
+                        value = settings.hapticsIntensity,
+                        onValueChange = { onSettingsChange(settings.copy(hapticsIntensity = it)) },
                         enabled = settings.hapticsEnabled,
                         colors = SliderDefaults.colors(
                             thumbColor = palette.playerOColor,
@@ -335,7 +335,7 @@ fun SettingsScreen(
             ConnectedListGroupItem(
                 index = 0,
                 count = 2,
-                modifier = Modifier.clickable { showClearHistoryDialog = true },
+                onClick = { showClearHistoryDialog = true },
                 leadingContent = {
                     SettingIconBubble(color = MaterialTheme.colorScheme.error) {
                         TrashIcon(modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
@@ -347,7 +347,7 @@ fun SettingsScreen(
             ConnectedListGroupItem(
                 index = 1,
                 count = 2,
-                modifier = Modifier.clickable { showResetStatsDialog = true },
+                onClick = { showResetStatsDialog = true },
                 leadingContent = {
                     SettingIconBubble(color = MaterialTheme.colorScheme.error) {
                         TrashIcon(modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
