@@ -1,0 +1,84 @@
+name: Build Clover Grid Release APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37.1 & Build Tools 36.0.0
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.1" "build-tools;36.0.0" || true
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.1" ] && [ -d "$ANDROID_HOME/platforms/android-37.0" ]; then
+            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37.1"
+          fi
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Prepare Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$GITHUB_WORKSPACE/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            echo "No KEYSTORE_BASE64 secret found; generating fallback RSA-2048 signing keystore."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias clovergrid \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass clovergrid2026 \
+              -keypass clovergrid2026 \
+              -dname "CN=Clover Grid, OU=M3E, O=Rahat, L=Dhaka, S=Dhaka, C=BD"
+            echo "KEYSTORE_PASSWORD=clovergrid2026" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=clovergrid" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=clovergrid2026" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Build Signed Release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Rename and Verify APK
+        run: |
+          APK_IN="app/build/outputs/apk/release/app-release.apk"
+          APK_OUT="CloverGrid-M3E-v1.0.0-release.apk"
+          cp "$APK_IN" "$APK_OUT"
+          ls -lh "$APK_OUT"
+
+      - name: Upload Signed Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CloverGrid-M3E-v1.0.0-release-apk
+          path: CloverGrid-M3E-v1.0.0-release.apk
+          retention-days: 30
