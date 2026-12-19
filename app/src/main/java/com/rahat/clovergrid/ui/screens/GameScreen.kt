@@ -371,96 +371,22 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Primary vibrant action pill (New Round / Play Again)
-            Button(
-                onClick = if (isFinished) onNewRound else onReset,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFinished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = if (isFinished) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-                modifier = Modifier
-                    .height(52.dp)
-                    .widthIn(min = 188.dp)
-                    .expressivePress(),
-            ) {
-                ResetIcon(
-                    modifier = Modifier.size(18.dp),
-                    tint = if (isFinished) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isFinished) {
-                        if (isBengali) "আবার খেলুন" else "Play Again"
-                    } else {
-                        if (isBengali) "নতুন রাউন্ড" else "New Round"
-                    },
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                )
-            }
-        }
-
-        // Bottom floating expressive action toolbar
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-        ) {
+            // Unified inline expressive action dock (zero overlap with bottom nav bar)
             ExpressiveFloatingToolbar(
-                actions = {
-                    // Undo
-                    ToolbarActionButton(
-                        enabled = uiState.canUndo && !uiState.isAiThinking,
-                        contentDescription = if (isBengali) "পূর্বাবস্থায় ফিরুন" else "Undo",
-                        onClick = onUndo,
-                    ) { tint ->
-                        UndoIcon(modifier = Modifier.size(20.dp), tint = tint)
-                    }
-
-                    // Hint
-                    ToolbarActionButton(
-                        enabled = !isFinished && !uiState.isAiThinking && settings.showHints,
-                        highlighted = uiState.hintIndex != null,
-                        contentDescription = if (isBengali) "ইঙ্গিত" else "Hint",
-                        onClick = onHint,
-                    ) { tint ->
-                        HintBulbIcon(modifier = Modifier.size(20.dp), tint = tint)
-                    }
-
-                    // Reset
-                    ToolbarActionButton(
-                        enabled = uiState.moveHistory.isNotEmpty() || isFinished,
-                        contentDescription = if (isBengali) "রিসেট" else "Reset",
-                        onClick = onReset,
-                    ) { tint ->
-                        ResetIcon(modifier = Modifier.size(20.dp), tint = tint)
-                    }
-
-                    // Theme jump
-                    ToolbarActionButton(
-                        enabled = true,
-                        contentDescription = if (isBengali) "থিম" else "Themes",
-                        onClick = onNavigateThemes,
-                    ) { tint ->
-                        PaletteIcon(modifier = Modifier.size(20.dp), tint = tint)
-                    }
-
-                    // Sound toggle
-                    ToolbarActionButton(
-                        enabled = true,
-                        highlighted = settings.soundEnabled,
-                        contentDescription = if (isBengali) "শব্দ টগল" else "Toggle sound",
-                        onClick = onToggleSound,
-                    ) { tint ->
-                        if (settings.soundEnabled) {
-                            SoundOnIcon(modifier = Modifier.size(20.dp), tint = tint)
-                        } else {
-                            SoundOffIcon(modifier = Modifier.size(20.dp), tint = tint)
-                        }
-                    }
+                primaryCtaLabel = if (isFinished) {
+                    if (isBengali) "আবার খেলুন" else "Play Again"
+                } else {
+                    if (isBengali) "নতুন রাউন্ড" else "New Round"
                 },
+                onPrimaryCtaClick = if (isFinished) onNewRound else onReset,
+                onUndoClick = onUndo,
+                onHintClick = onHint,
+                onResetClick = onReset,
+                onThemeClick = onNavigateThemes,
+                onSoundToggleClick = onToggleSound,
+                canUndo = uiState.canUndo && !uiState.isAiThinking,
+                canHint = !isFinished && !uiState.isAiThinking && settings.showHints,
+                soundEnabled = settings.soundEnabled,
             )
         }
 

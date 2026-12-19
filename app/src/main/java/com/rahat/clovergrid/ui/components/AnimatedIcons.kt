@@ -58,6 +58,7 @@ fun PlayIcon(
         val w = size.width
         val h = size.height
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = w * 0.5f
         val cy = h * 0.5f
         val strokeW = s * 0.085f
@@ -78,7 +79,7 @@ fun PlayIcon(
                     val shouldFill = idx == 0 || idx == 3 || fillFraction > 0.3f
                     if (shouldFill && fillFraction > 0.02f) {
                         drawRoundRect(
-                            color = tint.copy(alpha = (if (idx == 0 || idx == 3) 0.95f else 0.35f) * fillFraction),
+                            color = tint.copy(alpha = ((if (idx == 0 || idx == 3) 0.95f else 0.35f) * fillFraction).coerceIn(0f, 1f)),
                             topLeft = topLeft,
                             size = Size(cell, cell),
                             cornerRadius = corner
@@ -115,6 +116,7 @@ fun StatsIcon(
 
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val strokeW = s * 0.085f
         val barW = s * 0.18f
         val gap = s * 0.09f
@@ -137,7 +139,7 @@ fun StatsIcon(
 
             if (active > 0.02f) {
                 drawRoundRect(
-                    color = tint.copy(alpha = (if (i == 1) 0.95f else 0.6f) * active),
+                    color = tint.copy(alpha = ((if (i == 1) 0.95f else 0.6f) * active).coerceIn(0f, 1f)),
                     topLeft = topLeft,
                     size = barSize,
                     cornerRadius = corner
@@ -178,6 +180,7 @@ fun ThemesIcon(
 
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val r = s * 0.37f
@@ -192,7 +195,7 @@ fun ThemesIcon(
 
         rotate(rotation, pivot = Offset(cx, cy)) {
             if (fillAlpha > 0.01f) {
-                drawPath(path = path, color = tint.copy(alpha = fillAlpha))
+                drawPath(path = path, color = tint.copy(alpha = fillAlpha.coerceIn(0f, 1f)))
             }
             drawPath(
                 path = path,
@@ -232,6 +235,7 @@ fun SettingsIcon(
 
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val strokeW = s * 0.085f
@@ -248,7 +252,7 @@ fun SettingsIcon(
 
         rotate(rotation, pivot = Offset(cx, cy)) {
             if (fillAlpha > 0.01f) {
-                drawPath(path = gearPath, color = tint.copy(alpha = fillAlpha))
+                drawPath(path = gearPath, color = tint.copy(alpha = fillAlpha.coerceIn(0f, 1f)))
             }
             drawPath(
                 path = gearPath,
@@ -604,6 +608,7 @@ fun CheckCircleIcon(
     val check = remember { Path() }
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val r = s * 0.37f
@@ -737,6 +742,7 @@ fun InfoIcon(
 ) {
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val r = s * 0.37f
@@ -756,6 +762,7 @@ fun LanguageIcon(
 ) {
     Canvas(modifier = modifier) {
         val s = size.minDimension
+        if (s <= 0f || !s.isFinite()) return@Canvas
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val r = s * 0.37f

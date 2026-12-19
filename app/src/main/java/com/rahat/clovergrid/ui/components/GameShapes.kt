@@ -220,7 +220,7 @@ fun GamePieceCanvas(
         fadePulse = 1f
     }
 
-    val effectiveAlpha = if (isFading) fadePulse else 1f
+    val effectiveAlpha = (if (isFading) fadePulse else 1f).coerceIn(0f, 1f)
     val effectiveScale = if (isWinning) winBreath else 1f
 
     // Reusable path objects across frames to minimize GC pressure during draw-in
@@ -241,8 +241,8 @@ fun GamePieceCanvas(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        color.copy(alpha = winHaloAlpha * clampedProgress),
-                        secondaryColor.copy(alpha = winHaloAlpha * 0.45f * clampedProgress),
+                        color.copy(alpha = (winHaloAlpha * clampedProgress).coerceIn(0f, 1f)),
+                        secondaryColor.copy(alpha = (winHaloAlpha * 0.45f * clampedProgress).coerceIn(0f, 1f)),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),

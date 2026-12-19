@@ -31,6 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -222,8 +226,14 @@ fun Modifier.expressivePress(
     enableHaptics: Boolean = false,
     reducedMotion: Boolean = false,
 ): Modifier = composed {
-    val effectiveInteraction = interactionSource ?: remember { MutableInteractionSource() }
-    val isPressed by effectiveInteraction.collectIsPressedAsState()
+    var pointerPressed by remember { mutableStateOf(false) }
+    val interactionPressed = if (interactionSource != null) {
+        val state by interactionSource.collectIsPressedAsState()
+        state
+    } else {
+        false
+    }
+    val isPressed = if (interactionSource != null) interactionPressed else pointerPressed
     val view = LocalView.current
 
     LaunchedEffect(isPressed, enabled, enableHaptics) {
@@ -234,7 +244,7 @@ fun Modifier.expressivePress(
 
     val safePressedScale = pressedScale.coerceIn(0.75f, 1.0f)
     val targetScale = if (enabled && isPressed) safePressedScale else 1f
-    val scale by animateFloatAsState(
+    val rawScale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = if (reducedMotion) {
             tween(durationMillis = 60)
@@ -243,11 +253,30 @@ fun Modifier.expressivePress(
         },
         label = "expressivePressScale",
     )
+    val safeScale = if (rawScale.isFinite()) rawScale.coerceIn(0.7f, 1.15f) else 1f
 
-    graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+    val touchModifier = if (interactionSource == null && enabled) {
+        Modifier.pointerInput(enabled) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val anyPressed = event.changes.any { it.pressed }
+                    if (pointerPressed != anyPressed) {
+                        pointerPressed = anyPressed
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
     }
+
+    this
+        .then(touchModifier)
+        .graphicsLayer {
+            scaleX = safeScale
+            scaleY = safeScale
+        }
 }
 
 /**

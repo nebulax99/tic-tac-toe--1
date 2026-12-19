@@ -1,8 +1,11 @@
 package com.rahat.clovergrid.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -57,10 +60,15 @@ import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
 
 /**
- * Cardless Material 3 Expressive visual customization studio.
+ * Flagship Material 3 Expressive Theme & Style Studio for Clover Grid.
  *
- * Removes boxy nested card clutter in favor of open tonal surfaces, crisp spring scale
- * pops, and a single active rotating scalloped swatch medallion (zero idle GPU loops).
+ * Highlights:
+ * - Sunlit gradient hero stage with live interactive 3×3 board preview
+ * - Tactile horizontal palette gallery with sunlit gradient banners & spring scale pop
+ * - Segmented Light-First / Dark appearance pill toggle
+ * - Visual Piece Studio with large 42dp X/O previews and spring selection morphing
+ * - Board Surface Studio showing live miniature texture previews
+ * - Instant English / বাংলা language toggle
  */
 @Composable
 fun ThemesScreen(
@@ -89,6 +97,15 @@ fun ThemesScreen(
         )
     }
 
+    val heroStart = activePalette.resolvedHeroGradientStart(isDark)
+    val heroEnd = activePalette.resolvedHeroGradientEnd(isDark)
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(
+            heroStart.copy(alpha = if (isDark) 0.24f else 0.16f),
+            heroEnd.copy(alpha = if (isDark) 0.16f else 0.26f),
+        ),
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -96,19 +113,20 @@ fun ThemesScreen(
             .padding(horizontal = 20.dp)
             .padding(top = 14.dp, bottom = 112.dp),
     ) {
+        // Editorial header
         Text(
-            text = if (isBengali) "থিম ও স্টাইল" else "Themes & Style",
+            text = if (isBengali) "থিম স্টুডিও" else "Theme Studio",
             style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 lineHeight = if (isBengali) 38.sp else 34.sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = if (isBengali) {
-                "রঙ, পিস, বোর্ড এবং ভাষা এক ট্যাপে সাজান"
+                "পছন্দের রঙ, পিস এবং বোর্ড এক ট্যাপে সাজিয়ে নিন"
             } else {
-                "Tune palette, pieces, board & language live"
+                "Craft your board with sunlit palettes & tactile styles"
             },
             style = MaterialTheme.typography.bodyMedium.copy(
                 lineHeight = if (isBengali) 22.sp else 19.sp,
@@ -116,46 +134,62 @@ fun ThemesScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        // Open tonal live preview stage with fixed square bounds (prevents scroll measure jitter)
-        Surface(
-            color = activePalette.resolvedSurfaceLow(isDark),
-            shape = RoundedCornerShape(30.dp),
-            modifier = Modifier.fillMaxWidth(),
+        // 1. Sunlit Hero Live Interactive Preview Stage
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(32.dp))
+                .background(activePalette.resolvedSurfaceLowest(isDark))
+                .background(heroBrush)
+                .border(
+                    width = 1.dp,
+                    color = primaryColor.copy(alpha = if (isDark) 0.24f else 0.16f),
+                    shape = RoundedCornerShape(32.dp),
+                )
+                .padding(horizontal = 18.dp, vertical = 18.dp),
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "${activePalette.displayName(isBengali)} • ${pieceStyleLabel(settings.pieceStyle, isBengali)}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(end = 8.dp),
-                    )
-                    Text(
-                        text = if (isBengali) "ট্যাপ প্রিভিউ" else "Tap tiles",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = primaryColor,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(primaryColor.copy(alpha = 0.13f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                    Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
+                        Text(
+                            text = activePalette.displayName(isBengali),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${pieceStyleLabel(settings.pieceStyle, isBengali)} • ${boardStyleLabel(settings.boardStyle, isBengali)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        color = activePalette.resolvedSurfaceLowest(isDark).copy(alpha = 0.88f),
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            text = if (isBengali) "ট্যাপ প্রিভিউ" else "Live Preview",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = primaryColor,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
                 }
 
-                Box(modifier = Modifier.size(208.dp)) {
+                Box(modifier = Modifier.size(212.dp)) {
                     ExpressiveGameBoard(
                         board = previewBoard,
                         boardSize = 3,
@@ -192,22 +226,31 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // Borderless airy palette medallion strip (only selected medallion spins!)
-        SectionHeader(
-            title = if (isBengali) "রঙের প্যালেট (${ApprovedPalettes.size})" else "Color Palettes (${ApprovedPalettes.size})",
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+        // 2. Sunlit Palette Showcase Carousel (11 vibrant light-first palettes)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(title = if (isBengali) "রঙের প্যালেট" else "Color Palettes")
+            Text(
+                text = "${ApprovedPalettes.size} ${if (isBengali) "টি থিম" else "themes"}",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = primaryColor,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ApprovedPalettes.forEach { palette ->
-                PaletteSwatchItem(
+                SunlitPaletteGalleryTile(
                     palette = palette,
                     selected = palette.id == settings.paletteId,
                     isBengali = isBengali,
@@ -216,55 +259,37 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // Appearance toggle row — clean cardless tonal pill
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(activePalette.resolvedSurfaceLow(isDark))
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = if (isBengali) "ডার্ক মোড" else "Dark Mode",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = if (isBengali) {
-                        "ডিফল্ট: সানলিট লাইট প্যাস্টেল"
-                    } else {
-                        "Default: Sunlit light pastel"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = settings.darkMode,
-                onCheckedChange = onDarkModeChange,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // 6 Piece Styles — sleek borderless tonal tiles
-        SectionHeader(title = if (isBengali) "পিস স্টাইল" else "Piece Styles")
+        // 3. Appearance Mode — sleek segmented M3E pill
+        SectionHeader(title = if (isBengali) "অ্যাপিয়ারেন্স" else "Appearance")
         Spacer(modifier = Modifier.height(10.dp))
 
+        ConnectedButtonGroup(
+            options = if (isBengali) listOf("সানলিট লাইট", "ডার্ক মোড") else listOf("Sunlit Light", "Dark Mode"),
+            selectedIndex = if (settings.darkMode) 1 else 0,
+            onOptionSelected = { index -> onDarkModeChange(index == 1) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(26.dp))
+
+        // 4. Visual Piece Studio (6 expressive geometric styles)
+        SectionHeader(
+            title = if (isBengali) "পিস স্টাইল" else "Piece Styles",
+            subtitle = if (isBengali) "X ও O এর নকশা বেছে নিন" else "Choose your X & O mark craft",
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
         val pieceRows = PieceStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             pieceRows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     rowItems.forEach { style ->
-                        PieceStyleTonalTile(
+                        PieceStyleStudioTile(
                             style = style,
                             selected = style == settings.pieceStyle,
                             xColor = playerXColor,
@@ -281,21 +306,24 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // 4 Board Styles — clean borderless connected tonal selector
-        SectionHeader(title = if (isBengali) "বোর্ড স্টাইল" else "Board Style")
-        Spacer(modifier = Modifier.height(10.dp))
+        // 5. Board Surface Studio (4 tactile surface finishes with miniature visual previews)
+        SectionHeader(
+            title = if (isBengali) "বোর্ড সারফেস" else "Board Surface",
+            subtitle = if (isBengali) "গ্রিডের ফিনিশ ও গভীরতা" else "Grid finish & optical depth",
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         val boardRows = BoardStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             boardRows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     rowItems.forEach { style ->
-                        BoardStyleTonalTile(
+                        BoardStyleStudioTile(
                             style = style,
                             selected = style == settings.boardStyle,
                             isBengali = isBengali,
@@ -310,8 +338,9 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
+        // 6. Language switcher
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -333,7 +362,7 @@ fun ThemesScreen(
 }
 
 @Composable
-private fun PaletteSwatchItem(
+private fun SunlitPaletteGalleryTile(
     palette: ExpressivePalette,
     selected: Boolean,
     isBengali: Boolean,
@@ -342,49 +371,100 @@ private fun PaletteSwatchItem(
     val isDark = LocalCloverDarkTheme.current
     val resolvedPrimary = palette.colorScheme(isDark).primary
     val rawScale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1f,
+        targetValue = if (selected) 1.03f else 1f,
         animationSpec = MotionTokens.fastSpatialSpec(),
-        label = "swatchScale_${palette.id}",
+        label = "paletteScale_${palette.id}",
     )
-    val scale = if (rawScale.isFinite()) rawScale.coerceIn(0.85f, 1.2f) else 1f
+    val scale = if (rawScale.isFinite()) rawScale.coerceIn(0.9f, 1.12f) else 1f
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.2.dp else 1.dp,
+        animationSpec = MotionTokens.fastSpatialSpec(),
+        label = "paletteBorderW_${palette.id}",
+    )
+    val safeBorderWidth = borderWidth.coerceAtLeast(0.5.dp)
+
+    val bannerBrush = Brush.linearGradient(
+        colors = listOf(
+            palette.resolvedHeroGradientStart(isDark),
+            palette.resolvedHeroGradientEnd(isDark),
+        ),
+    )
 
     Column(
         modifier = Modifier
-            .width(74.dp)
+            .width(108.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(18.dp))
-            .expressivePress()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.resolvedSurfaceLowest(isDark))
+            .border(
+                width = safeBorderWidth,
+                color = if (selected) resolvedPrimary else palette.resolvedOutlineHairline(isDark).copy(alpha = 0.55f),
+                shape = RoundedCornerShape(24.dp),
+            )
+            .expressivePress(pressedScale = 0.94f)
+            .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // Sunlit top color ribbon
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .background(bannerBrush),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .padding(6.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.92f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CheckCircleIcon(
+                        modifier = Modifier.size(15.dp),
+                        tint = resolvedPrimary,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Non-clickable medallion (outer tile handles tap cleanly—zero nested click conflict)
         SplitSwatchMedallion(
             primaryColor = resolvedPrimary,
             playerXColor = palette.resolvedPlayerXColor(isDark),
             playerOColor = palette.resolvedPlayerOColor(isDark),
             selected = selected,
-            modifier = Modifier.size(56.dp),
-            onClick = onClick,
+            modifier = Modifier.size(50.dp),
+            onClick = null,
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         Text(
             text = palette.displayName(isBengali),
-            style = MaterialTheme.typography.labelSmall.copy(
+            style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = if (selected) resolvedPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) resolvedPrimary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
+
+        Spacer(modifier = Modifier.height(11.dp))
     }
 }
 
 @Composable
-private fun PieceStyleTonalTile(
+private fun PieceStyleStudioTile(
     style: PieceStyle,
     selected: Boolean,
     xColor: Color,
@@ -396,28 +476,42 @@ private fun PieceStyleTonalTile(
     val palette = LocalExpressivePalette.current
     val isDark = LocalCloverDarkTheme.current
     val primaryColor = MaterialTheme.colorScheme.primary
+
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            primaryColor.copy(alpha = if (isDark) 0.24f else 0.14f)
+            primaryColor.copy(alpha = if (isDark) 0.22f else 0.12f)
         } else {
-            palette.resolvedSurfaceLow(isDark)
+            palette.resolvedSurfaceLowest(isDark)
         },
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "pieceBg_${style.name}",
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            primaryColor
+        } else {
+            palette.resolvedOutlineHairline(isDark).copy(alpha = 0.45f)
+        },
+        animationSpec = MotionTokens.fastEffectsSpec(),
+        label = "pieceBorder_${style.name}",
+    )
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(bgColor)
-            .expressivePress()
+            .border(
+                BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+                RoundedCornerShape(24.dp),
+            )
+            .expressivePress(pressedScale = 0.94f)
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 10.dp),
+            .padding(vertical = 16.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GamePieceCanvas(
@@ -426,7 +520,7 @@ private fun PieceStyleTonalTile(
                 color = xColor,
                 secondaryColor = oColor,
                 progress = 1f,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(40.dp),
             )
             GamePieceCanvas(
                 player = Player.O,
@@ -434,20 +528,20 @@ private fun PieceStyleTonalTile(
                 color = oColor,
                 secondaryColor = xColor,
                 progress = 1f,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(40.dp),
             )
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (selected) {
-                CheckCircleIcon(modifier = Modifier.size(14.dp), tint = primaryColor)
+                CheckCircleIcon(modifier = Modifier.size(15.dp), tint = primaryColor)
             }
             Text(
                 text = pieceStyleLabel(style, isBengali),
-                style = MaterialTheme.typography.labelMedium.copy(
+                style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 ),
                 color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurface,
@@ -459,7 +553,7 @@ private fun PieceStyleTonalTile(
 }
 
 @Composable
-private fun BoardStyleTonalTile(
+private fun BoardStyleStudioTile(
     style: BoardStyle,
     selected: Boolean,
     isBengali: Boolean,
@@ -469,30 +563,79 @@ private fun BoardStyleTonalTile(
     val palette = LocalExpressivePalette.current
     val isDark = LocalCloverDarkTheme.current
     val primaryColor = MaterialTheme.colorScheme.primary
+
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            primaryColor.copy(alpha = if (isDark) 0.24f else 0.14f)
+            primaryColor.copy(alpha = if (isDark) 0.22f else 0.12f)
         } else {
-            palette.resolvedSurfaceLow(isDark)
+            palette.resolvedSurfaceLowest(isDark)
         },
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "boardBg_${style.name}",
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            primaryColor
+        } else {
+            palette.resolvedOutlineHairline(isDark).copy(alpha = 0.45f)
+        },
+        animationSpec = MotionTokens.fastEffectsSpec(),
+        label = "boardBorder_${style.name}",
+    )
+
+    val miniCellColor = when (style) {
+        BoardStyle.SOFT_TONAL -> palette.resolvedSurfaceHigh(isDark)
+        BoardStyle.CRISP_HAIRLINE -> palette.resolvedSurfaceLowest(isDark)
+        BoardStyle.PAPER_GRID -> if (isDark) Color(0xFF282620) else Color(0xFFF6F1E6)
+        BoardStyle.GLASSY_MIST -> primaryColor.copy(alpha = if (isDark) 0.24f else 0.16f)
+    }
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(bgColor)
-            .expressivePress()
+            .border(
+                BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+                RoundedCornerShape(22.dp),
+            )
+            .expressivePress(pressedScale = 0.95f)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Miniature 2×2 surface texture preview
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(miniCellColor)
+                            .then(
+                                if (style == BoardStyle.CRISP_HAIRLINE) {
+                                    Modifier.border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                        RoundedCornerShape(4.dp),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                }
+            }
+            if (selected) {
+                CheckCircleIcon(modifier = Modifier.size(16.dp), tint = primaryColor)
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = boardStyleLabel(style, isBengali),
                 style = MaterialTheme.typography.labelLarge.copy(
@@ -501,19 +644,15 @@ private fun BoardStyleTonalTile(
                 color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
             )
-            if (selected) {
-                CheckCircleIcon(modifier = Modifier.size(15.dp), tint = primaryColor)
-            }
+            Text(
+                text = boardStyleDesc(style, isBengali),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            text = boardStyleDesc(style, isBengali),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
