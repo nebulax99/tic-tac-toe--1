@@ -27,7 +27,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -42,8 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,8 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,37 +75,31 @@ import com.rahat.clovergrid.data.BoardVariant
 import com.rahat.clovergrid.data.Difficulty
 import com.rahat.clovergrid.data.GameMode
 import com.rahat.clovergrid.data.GameUiState
+import com.rahat.clovergrid.data.PieceStyle
 import com.rahat.clovergrid.data.Player
 import com.rahat.clovergrid.data.UserSettings
 import com.rahat.clovergrid.ui.components.ConfettiCanvas
 import com.rahat.clovergrid.ui.components.ConnectedButtonGroup
 import com.rahat.clovergrid.ui.components.ExpressiveFloatingToolbar
 import com.rahat.clovergrid.ui.components.GamePieceCanvas
-import com.rahat.clovergrid.ui.components.HintBulbIcon
-import com.rahat.clovergrid.ui.components.PaletteIcon
-import com.rahat.clovergrid.ui.components.ResetIcon
 import com.rahat.clovergrid.ui.components.ScallopedWinBadge
-import com.rahat.clovergrid.ui.components.SoundOffIcon
-import com.rahat.clovergrid.ui.components.SoundOnIcon
 import com.rahat.clovergrid.ui.components.SparkleIcon
-import com.rahat.clovergrid.ui.components.UndoIcon
 import com.rahat.clovergrid.ui.components.WinningLineOverlay
 import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
+import com.rahat.clovergrid.ui.theme.orbitingBorder
 
 /**
- * Primary interactive gameplay screen for Clover Grid.
+ * Flagship Board-First Material 3 Expressive gameplay screen for Clover Grid v3.0.0.
  *
- * Features a Material 3 Expressive layout with:
- * - Animated top turn indicator pill with AI thinking breathing dot
- * - Connected mode selector (You vs AI / 2 Players), variant chips, and difficulty pills
- * - Cardless 3-column scoreboard using tabular numerals
- * - Optically nested game board supporting all 4 [BoardStyle] presets and 3×3 / 4×4 / 5×5 sizes
- * - Infinite mode mark-decay warning ring and pulsing hint tile highlight
- * - Celebratory confetti and scalloped win badge overlay
- * - Floating expressive bottom toolbar with quick game actions and primary rematch button
+ * Hierarchy:
+ * 1. Compact sunlit header + animated live turn pill
+ * 2. Borderless 3-column tonal scoreboard with tabular numerals & streak indicator
+ * 3. Centerpiece optically nested [ExpressiveGameBoard] with spring piece entry & win badge
+ * 4. Unified inline [ExpressiveFloatingToolbar] (zero overlap with bottom pill nav bar)
+ * 5. Unobtrusive Mode / Board Variant / AI Difficulty configuration cluster below the dock
  */
 @Composable
 fun GameScreen(
@@ -143,6 +133,16 @@ fun GameScreen(
     val playerOColor = palette.resolvedPlayerOColor(isDark)
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
 
+    val heroStart = palette.resolvedHeroGradientStart(isDark)
+    val heroEnd = palette.resolvedHeroGradientEnd(isDark)
+    val backdropBrush = Brush.verticalGradient(
+        colors = listOf(
+            heroStart.copy(alpha = if (isDark) 0.14f else 0.10f),
+            MaterialTheme.colorScheme.background,
+            heroEnd.copy(alpha = if (isDark) 0.10f else 0.08f),
+        ),
+    )
+
     // Animate winning line drawing progress once a win occurs
     var targetLineProgress by remember(uiState.winResult) { mutableFloatStateOf(0f) }
     LaunchedEffect(uiState.winResult) {
@@ -153,12 +153,11 @@ fun GameScreen(
         animationSpec = MotionTokens.slowSpatialSpec(),
         label = "winLineProgress",
     )
-    val winLineProgress = rawWinLineProgress.coerceIn(0f, 1f)
+    val winLineProgress = if (rawWinLineProgress.isFinite()) rawWinLineProgress.coerceIn(0f, 1f) else 0f
 
     val confettiColors = remember(palette, isDark) {
         listOf(
             palette.resolvedPlayerXColor(isDark),
-            palette.resolvedPlayerOColor(isDark),
             palette.resolvedPlayerOColor(isDark),
             palette.primary,
             palette.secondary,
@@ -166,16 +165,20 @@ fun GameScreen(
         )
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backdropBrush),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 14.dp, bottom = 116.dp),
+                .padding(horizontal = 18.dp)
+                .padding(top = 12.dp, bottom = 116.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top expressive header with turn indicator pill
+            // 1. Compact sunlit header with live animated turn indicator pill
             GameHeader(
                 currentPlayer = uiState.currentPlayer,
                 isAiThinking = uiState.isAiThinking,
@@ -192,60 +195,15 @@ fun GameScreen(
                 isBengali = isBengali,
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Mode connected button group: You vs AI / 2 Players
-            val modeOptions = remember(isBengali) {
-                listOf(
-                    if (isBengali) "আপনি বনাম এআই" else "You vs AI",
-                    if (isBengali) "২ জন খেলোয়াড়" else "2 Players",
-                )
-            }
-            ConnectedButtonGroup(
-                options = modeOptions,
-                selectedIndex = if (uiState.mode == GameMode.VS_AI) 0 else 1,
-                onOptionSelected = { index ->
-                    onModeChange(if (index == 0) GameMode.VS_AI else GameMode.LOCAL_2P)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 380.dp),
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Scrollable variant selector chips
-            VariantChipsRow(
-                selectedVariant = uiState.variant,
-                onVariantSelected = onVariantChange,
-                isBengali = isBengali,
-            )
-
-            // AI Difficulty pill row (animates in/out cleanly)
-            AnimatedVisibility(
-                visible = uiState.mode == GameMode.VS_AI,
-                enter = expandVertically(MotionTokens.defaultSpatialSpec()) + fadeIn(MotionTokens.fastEffectsSpec()),
-                exit = shrinkVertically(MotionTokens.defaultSpatialSpec()) + fadeOut(MotionTokens.fastEffectsSpec()),
-            ) {
-                Column {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    DifficultyPillsRow(
-                        selectedDifficulty = uiState.difficulty,
-                        onDifficultySelected = onDifficultyChange,
-                        isBengali = isBengali,
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Cardless 3-column scoreboard
+            // 2. Borderless, cardless 3-column scoreboard
             ScoreboardRow(
                 xScore = uiState.scoreX,
                 draws = uiState.draws,
                 oScore = uiState.scoreO,
                 activePlayer = if (isFinished) Player.NONE else uiState.currentPlayer,
-                xLabel = settings.playerXName.ifBlank { if (isBengali) "খেলোয়াড় X" else "You (X)" },
+                xLabel = settings.playerXName.ifBlank { if (isBengali) "আপনি (X)" else "You (X)" },
                 drawsLabel = if (isBengali) "ড্র" else "Draws",
                 oLabel = if (uiState.mode == GameMode.VS_AI) {
                     if (isBengali) "এআই (O)" else "AI (O)"
@@ -257,9 +215,9 @@ fun GameScreen(
                 currentStreak = uiState.currentStreak,
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Centerpiece optically nested game board
+            // 3. Centerpiece optically nested game board (immediately front-and-center!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -326,6 +284,7 @@ fun GameScreen(
                             accentColor = badgeColor,
                             modifier = Modifier
                                 .shadow(12.dp, RoundedCornerShape(24.dp))
+                                .expressivePress()
                                 .clickable(onClick = onNewRound),
                         )
                     }
@@ -354,7 +313,7 @@ fun GameScreen(
                         )
                         Text(
                             text = if (isBengali) {
-                                "প্রতি খেলোয়াড় সর্বোচ্চ ৩টি চিহ্ন — সবচেয়ে পুরনো চিহ্নটি অদৃশ্য হবে"
+                                "প্রতি খেলোয়াড় সর্বোচ্চ ৩টি চিহ্ন — পুরনো চিহ্নটি অদৃশ্য হবে"
                             } else {
                                 "Max 3 marks per player — fading mark disappears next"
                             },
@@ -369,9 +328,9 @@ fun GameScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Unified inline expressive action dock (zero overlap with bottom nav bar)
+            // 4. Unified inline expressive action dock (zero overlap with bottom nav bar)
             ExpressiveFloatingToolbar(
                 primaryCtaLabel = if (isFinished) {
                     if (isBengali) "আবার খেলুন" else "Play Again"
@@ -388,6 +347,50 @@ fun GameScreen(
                 canHint = !isFinished && !uiState.isAiThinking && settings.showHints,
                 soundEnabled = settings.soundEnabled,
             )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 5. Unobtrusive Mode / Variant / AI Difficulty configuration cluster below the dock
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val modeOptions = remember(isBengali) {
+                    listOf(
+                        if (isBengali) "আপনি বনাম এআই" else "You vs AI",
+                        if (isBengali) "২ জন খেলোয়াড়" else "2 Players",
+                    )
+                }
+                ConnectedButtonGroup(
+                    options = modeOptions,
+                    selectedIndex = if (uiState.mode == GameMode.VS_AI) 0 else 1,
+                    onOptionSelected = { index ->
+                        onModeChange(if (index == 0) GameMode.VS_AI else GameMode.LOCAL_2P)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                VariantChipsRow(
+                    selectedVariant = uiState.variant,
+                    onVariantSelected = onVariantChange,
+                    isBengali = isBengali,
+                )
+
+                AnimatedVisibility(
+                    visible = uiState.mode == GameMode.VS_AI,
+                    enter = expandVertically(MotionTokens.defaultSpatialSpec()) + fadeIn(MotionTokens.fastEffectsSpec()),
+                    exit = shrinkVertically(MotionTokens.defaultSpatialSpec()) + fadeOut(MotionTokens.fastEffectsSpec()),
+                ) {
+                    DifficultyPillsRow(
+                        selectedDifficulty = uiState.difficulty,
+                        onDifficultySelected = onDifficultyChange,
+                        isBengali = isBengali,
+                    )
+                }
+            }
         }
 
         // Full-screen celebratory confetti overlay on decisive win
@@ -427,7 +430,7 @@ private fun GameHeader(
         isDraw -> if (isBengali) "ড্র রাউন্ড" else "Draw Round"
         winner == Player.X -> if (isBengali) "$playerXName জিতেছে" else "$playerXName Won"
         winner == Player.O -> if (isBengali) "$playerOName জিতেছে" else "$playerOName Won"
-        isAiThinking -> if (isBengali) "ক্লোভার এআই ভাবছে…" else "Clover AI is thinking…"
+        isAiThinking -> if (isBengali) "এআই ভাবছে…" else "AI thinking…"
         currentPlayer == Player.X -> if (isBengali) "$playerXName এর চাল" else "$playerXName's turn"
         else -> if (isBengali) "$playerOName এর চাল" else "$playerOName's turn"
     }
@@ -462,7 +465,9 @@ private fun GameHeader(
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -473,7 +478,10 @@ private fun GameHeader(
         ) {
             Text(
                 text = if (isBengali) "ক্লোভার গ্রিড" else "Clover Grid",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = if (isBengali) 32.sp else 28.sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -489,12 +497,24 @@ private fun GameHeader(
             )
         }
 
-        // Animated live turn indicator pill
+        // Animated live turn indicator pill with GPU orbiting sweep when AI is thinking
         Surface(
             color = indicatorColor.copy(alpha = 0.14f),
             shape = CircleShape,
-            border = BorderStroke(1.dp, indicatorColor.copy(alpha = 0.35f)),
-            modifier = Modifier.widthIn(max = 200.dp),
+            border = if (!isAiThinking) {
+                BorderStroke(1.dp, indicatorColor.copy(alpha = 0.32f))
+            } else {
+                null
+            },
+            modifier = Modifier
+                .widthIn(max = 200.dp)
+                .orbitingBorder(
+                    active = isAiThinking,
+                    primaryColor = indicatorColor,
+                    cornerRadius = 50.dp,
+                    strokeWidth = 2.dp,
+                    durationMillis = 1800,
+                ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -512,7 +532,7 @@ private fun GameHeader(
                 AnimatedContent(
                     targetState = statusText,
                     transitionSpec = {
-                        (fadeIn(MotionTokens.fastEffectsSpec()) togetherWith fadeOut(MotionTokens.fastEffectsSpec()))
+                        fadeIn(MotionTokens.fastEffectsSpec()) togetherWith fadeOut(MotionTokens.fastEffectsSpec())
                     },
                     label = "statusText",
                 ) { text ->
@@ -656,11 +676,19 @@ private fun ScoreboardRow(
     oColor: Color,
     currentStreak: Int,
 ) {
+    val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+
+    // Single unified cardless tonal strip with 3 open columns (replaces 3 boxy cards)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 420.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .widthIn(max = 420.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.resolvedSurfaceLow(isDark))
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ScoreColumn(
             label = xLabel,
@@ -675,7 +703,7 @@ private fun ScoreboardRow(
             value = draws,
             accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             isActive = false,
-            modifier = Modifier.weight(0.86f),
+            modifier = Modifier.weight(0.82f),
         )
         ScoreColumn(
             label = oLabel,
@@ -700,27 +728,17 @@ private fun ScoreColumn(
         targetValue = if (isActive) {
             accentColor.copy(alpha = 0.16f)
         } else {
-            accentColor.copy(alpha = 0.07f)
-        },
-        animationSpec = MotionTokens.defaultEffectsSpec(),
-        label = "scoreBg_$label",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isActive) {
-            accentColor.copy(alpha = 0.55f)
-        } else {
             Color.Transparent
         },
         animationSpec = MotionTokens.defaultEffectsSpec(),
-        label = "scoreBorder_$label",
+        label = "scoreBg_$label",
     )
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(bgColor)
-            .border(width = 1.5.dp, color = borderColor, shape = RoundedCornerShape(18.dp))
-            .padding(vertical = 10.dp, horizontal = 8.dp),
+            .padding(vertical = 8.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -729,8 +747,10 @@ private fun ScoreColumn(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = accentColor,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -755,14 +775,14 @@ private fun ScoreColumn(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
         Text(
             text = value.toString(),
             style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 fontFeatureSettings = "tnum",
             ),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -777,7 +797,7 @@ fun ExpressiveGameBoard(
     board: List<Player>,
     boardSize: Int,
     boardStyle: BoardStyle,
-    pieceStyle: com.rahat.clovergrid.data.PieceStyle,
+    pieceStyle: PieceStyle,
     playerXColor: Color,
     playerOColor: Color,
     winningLine: List<Int>,
@@ -956,7 +976,7 @@ fun ExpressiveGameBoard(
 @Composable
 private fun BoardCellTile(
     occupant: Player,
-    pieceStyle: com.rahat.clovergrid.data.PieceStyle,
+    pieceStyle: PieceStyle,
     boardStyle: BoardStyle,
     tileRadius: Dp,
     playerXColor: Color,
@@ -1008,16 +1028,15 @@ private fun BoardCellTile(
         else -> null
     }
 
-    var targetProgress by remember(occupant) { mutableFloatStateOf(if (occupant != Player.NONE) 1f else 0f) }
-    LaunchedEffect(occupant) {
-        targetProgress = if (occupant != Player.NONE) 1f else 0f
-    }
+    // Spring-animate mark entry smoothly from 0 -> 1 whenever a cell transitions from NONE to X/O
     val rawPieceProgress by animateFloatAsState(
-        targetValue = targetProgress,
+        targetValue = if (occupant != Player.NONE) 1f else 0f,
         animationSpec = MotionTokens.fastSpatialSpec(),
         label = "pieceProgress",
     )
-    val pieceProgress = rawPieceProgress.coerceAtLeast(0f)
+    val pieceProgress = if (rawPieceProgress.isFinite()) rawPieceProgress.coerceIn(0f, 1.15f) else 0f
+
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
@@ -1030,36 +1049,41 @@ private fun BoardCellTile(
                     Modifier
                 },
             )
-            .expressivePress()
+            .expressivePress(
+                interactionSource = interactionSource,
+                enabled = enabled,
+                pressedScale = 0.91f,
+            )
             .semantics { this.contentDescription = contentDescription }
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (occupant != Player.NONE) {
+        if (occupant != Player.NONE && pieceProgress > 0.01f) {
             GamePieceCanvas(
                 player = occupant,
                 style = pieceStyle,
                 color = if (occupant == Player.X) playerXColor else playerOColor,
                 secondaryColor = if (occupant == Player.X) playerOColor else playerXColor,
-                progress = pieceProgress,
+                progress = pieceProgress.coerceIn(0f, 1f),
                 isFading = isFading,
                 isWinning = isWinning,
                 modifier = Modifier
                     .fillMaxSize()
+                    .scale(pieceProgress.coerceIn(0.2f, 1.12f))
                     .padding(if (isWinning) 6.dp else 10.dp),
             )
         } else if (isHint) {
             SparkleIcon(
                 modifier = Modifier
                     .size(22.dp)
-                    .scale(0.85f + 0.25f * hintPulse)
-                    .alpha(hintPulse),
+                    .scale(0.85f + 0.25f * safeHintPulse)
+                    .alpha(safeHintPulse),
                 tint = MaterialTheme.colorScheme.tertiary,
             )
         }

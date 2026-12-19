@@ -1,5 +1,7 @@
 package com.rahat.clovergrid.ui.theme
 
+import android.graphics.Matrix
+import android.graphics.SweepGradient
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
@@ -19,29 +21,30 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /**
- * Verified Material 3 Expressive spring physics tokens for Clover Grid.
+ * Verified Material 3 Expressive spring physics tokens for Clover Grid v3.0.0.
  *
  * Spatial springs govern physical movement (scale, translation, shape morphing) and allow a
  * tactile overshoot. Effects springs govern non-spatial properties (color, alpha, elevation glow)
@@ -208,16 +211,18 @@ val CloverMaterialShapes: Shapes = Shapes(
 )
 
 /**
+ * Safely copies a [Color] with an alpha guaranteed to be finite and within `[0f, 1f]`.
+ */
+fun Color.safeCopyAlpha(alpha: Float): Color {
+    val safe = if (alpha.isFinite()) alpha.coerceIn(0f, 1f) else 0f
+    return this.copy(alpha = safe)
+}
+
+/**
  * Applies a tactile M3 Expressive spring scale press reaction to any interactive component.
  *
- * Designed to pair directly with a shared [MutableInteractionSource] passed into `clickable`,
- * `Button`, `Surface(onClick = ...)`, or custom gesture handlers so it never intercepts clicks.
- *
- * @param interactionSource Interaction source tracking press state.
- * @param enabled When `false`, the modifier becomes a no-op.
- * @param pressedScale Target scale while pressed (defaults to `0.94f`).
- * @param enableHaptics When `true`, emits a subtle platform tick on press down.
- * @param reducedMotion When `true`, bypasses spring bounce and uses a subtle static response.
+ * Works seamlessly both with a shared [MutableInteractionSource] or standalone (via a
+ * non-consuming `PointerEventPass.Initial` observer so `.clickable(...)` never conflicts).
  */
 fun Modifier.expressivePress(
     interactionSource: MutableInteractionSource? = null,
@@ -227,6 +232,11 @@ fun Modifier.expressivePress(
     reducedMotion: Boolean = false,
 ): Modifier = composed {
     var pointerPressed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) pointerPressed = false
+    }
+
     val interactionPressed = if (interactionSource != null) {
         val state by interactionSource.collectIsPressedAsState()
         state
@@ -238,7 +248,9 @@ fun Modifier.expressivePress(
 
     LaunchedEffect(isPressed, enabled, enableHaptics) {
         if (enabled && enableHaptics && isPressed) {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            runCatching {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
         }
     }
 
@@ -280,26 +292,15 @@ fun Modifier.expressivePress(
 }
 
 /**
- * Renders a smooth, rotating sweep-gradient glow border around a rounded rectangle — ideal for
- * highlighting the active player's score card, turn pill, or winning grid cluster.
- *
- * Automatically degrades gracefully to a crisp static tonal border when [active] is `false`
- * or when reduced motion is preferred.
- *
- * @param active Whether the orbiting glow animation is running.
- * @param primaryColor Bright leading color of the orbiting beam.
- * @param secondaryColor Soft trailing glow color blended into the sweep.
- * @param trackColor Subtle resting track color behind the beam.
- * @param cornerRadius Corner radius matching the host surface.
- * @param strokeWidth Thickness of the orbiting border stroke.
- * @param durationMillis Full 360-degree revolution duration in milliseconds.
- * @param reducedMotion When `true`, renders a steady luminous border instead of rotating.
+ * Renders a GPU-accelerated rotating sweep-gradient glow border around a rounded rectangle
+ * using `android.graphics.SweepGradient` + `Matrix.setRotate` (zero `saveLayer`, zero canvas
+ * rotation distortion). Degrades cleanly when [active] is `false` or [reducedMotion] is `true`.
  */
 fun Modifier.orbitingBorder(
     active: Boolean,
     primaryColor: Color,
-    secondaryColor: Color = primaryColor.copy(alpha = 0.35f),
-    trackColor: Color = primaryColor.copy(alpha = 0.14f),
+    secondaryColor: Color = primaryColor.safeCopyAlpha(0.35f),
+    trackColor: Color = primaryColor.safeCopyAlpha(0.14f),
     cornerRadius: Dp = CloverShapes.RadiusExtraLarge,
     strokeWidth: Dp = 2.5.dp,
     durationMillis: Int = 2800,
@@ -323,8 +324,21 @@ fun Modifier.orbitingBorder(
             ),
             label = "orbitingBorderAngle",
         )
-        animatedAngle
+        if (animatedAngle.isFinite()) animatedAngle else 0f
     }
+
+    val shaderMatrix = remember { Matrix() }
+    val sweepColors = remember(primaryColor, secondaryColor) {
+        intArrayOf(
+            Color.Transparent.toArgb(),
+            secondaryColor.toArgb(),
+            primaryColor.toArgb(),
+            secondaryColor.toArgb(),
+            Color.Transparent.toArgb(),
+            Color.Transparent.toArgb(),
+        )
+    }
+    val sweepStops = remember { floatArrayOf(0.00f, 0.28f, 0.50f, 0.68f, 0.86f, 1.00f) }
 
     drawWithContent {
         drawContent()
@@ -355,31 +369,31 @@ fun Modifier.orbitingBorder(
 
         if (reducedMotion) {
             drawRoundRect(
-                color = primaryColor.copy(alpha = 0.85f),
+                color = primaryColor.safeCopyAlpha(0.85f),
                 topLeft = rectTopLeft,
                 size = rectSize,
                 cornerRadius = corner,
                 style = Stroke(width = strokePx),
             )
         } else {
-            val sweepBrush = Brush.sweepGradient(
-                0.00f to Color.Transparent,
-                0.28f to secondaryColor,
-                0.50f to primaryColor,
-                0.68f to secondaryColor,
-                0.86f to Color.Transparent,
-                1.00f to Color.Transparent,
-                center = center,
-            )
-            rotate(degrees = angle, pivot = center) {
-                drawRoundRect(
-                    brush = sweepBrush,
-                    topLeft = rectTopLeft,
-                    size = rectSize,
-                    cornerRadius = corner,
-                    style = Stroke(width = strokePx),
-                )
+            val rotatingBrush = object : ShaderBrush() {
+                override fun createShader(size: Size): Shader {
+                    val cx = size.width * 0.5f
+                    val cy = size.height * 0.5f
+                    val gradient = SweepGradient(cx, cy, sweepColors, sweepStops)
+                    shaderMatrix.reset()
+                    shaderMatrix.setRotate(angle, cx, cy)
+                    gradient.setLocalMatrix(shaderMatrix)
+                    return gradient
+                }
             }
+            drawRoundRect(
+                brush = rotatingBrush,
+                topLeft = rectTopLeft,
+                size = rectSize,
+                cornerRadius = corner,
+                style = Stroke(width = strokePx),
+            )
         }
     }
 }

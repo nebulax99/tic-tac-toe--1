@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,10 +69,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Cardless Material 3 Expressive analytics, achievements, and match history screen.
+ * Flagship cardless Material 3 Expressive analytics, achievements, and match history screen (v3.0.0).
  *
- * Designed with open tonal rhythm (no nested card borders) and strictly guarded
- * Canvas geometry so spring animations settle smoothly at 60–120fps without crashes.
+ * Features a sunlit gradient Hero Analytics Surface with guarded 124dp [WinRateArcGauge],
+ * 4-column inline KPI bar, spring-animated [OutcomeDistributionBar], cardless connected
+ * mode breakdown, borderless tonal achievement grid, and instant match replay history.
  */
 @Composable
 fun StatsScreen(
@@ -94,6 +97,16 @@ fun StatsScreen(
     val totalDraws = modeStats.sumOf { it.draws }
     val totalMatches = totalWins + totalLosses + totalDraws
     val winRate = if (totalMatches > 0) (totalWins.toFloat() / totalMatches.toFloat()).coerceIn(0f, 1f) else 0f
+    val unlockedCount = achievements.count { it.second.unlocked }
+
+    val heroStart = palette.resolvedHeroGradientStart(isDark)
+    val heroEnd = palette.resolvedHeroGradientEnd(isDark)
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(
+            heroStart.copy(alpha = if (isDark) 0.22f else 0.14f),
+            heroEnd.copy(alpha = if (isDark) 0.14f else 0.22f),
+        ),
+    )
 
     Column(
         modifier = modifier
@@ -102,75 +115,121 @@ fun StatsScreen(
             .padding(horizontal = 20.dp)
             .padding(top = 14.dp, bottom = 112.dp),
     ) {
-        Text(
-            text = if (isBengali) "পরিসংখ্যান" else "Statistics",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
-                lineHeight = if (isBengali) 38.sp else 34.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = if (isBengali) {
-                "আপনার খেলার ফলাফল, অর্জন ও ইতিহাস"
-            } else {
-                "Performance overview, milestones & replays"
-            },
-            style = MaterialTheme.typography.bodyMedium.copy(
-                lineHeight = if (isBengali) 22.sp else 19.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Unified cardless hero analytics surface (single clean tonal plane)
-        Surface(
-            color = palette.resolvedSurfaceLow(isDark),
-            shape = RoundedCornerShape(30.dp),
+        // Editorial header + trophy achievement counter pill
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false).padding(end = 10.dp)) {
+                Text(
+                    text = if (isBengali) "পরিসংখ্যান" else "Statistics",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = if (isBengali) 38.sp else 34.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = if (isBengali) {
+                        "আপনার খেলার ফলাফল, অর্জন ও ইতিহাস"
+                    } else {
+                        "Performance overview, milestones & replays"
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = if (isBengali) 22.sp else 19.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Surface(
+                color = primaryColor.copy(alpha = if (isDark) 0.22f else 0.12f),
+                shape = CircleShape,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TrophyIcon(modifier = Modifier.size(15.dp), tint = primaryColor)
+                    Text(
+                        text = "$unlockedCount/${achievements.size}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = primaryColor,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // 1. Sunlit Hero Analytics Surface (single clean tonal plane, zero nested cards)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(32.dp))
+                .background(palette.resolvedSurfaceLow(isDark))
+                .background(heroBrush)
+                .padding(20.dp),
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                WinRateArcGauge(
+                    winRate = winRate,
+                    winColor = playerXColor,
+                    trackColor = palette.resolvedSurfaceHigh(isDark).copy(alpha = 0.85f),
+                    isBengali = isBengali,
+                    modifier = Modifier.size(132.dp),
+                )
+
+                // 4-column inline KPI bar with subtle hairline dividers
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    WinRateArcGauge(
-                        winRate = winRate,
-                        winColor = playerXColor,
-                        trackColor = palette.resolvedSurfaceHigh(isDark),
-                        isBengali = isBengali,
-                        modifier = Modifier.size(112.dp),
-                    )
-
-                    Column(
+                    KpiStatColumn(
+                        label = if (isBengali) "ম্যাচ" else "Played",
+                        value = totalMatches.toString(),
+                        valueColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        InlineKpiRow(
-                            label = if (isBengali) "মোট ম্যাচ" else "Matches",
-                            value = totalMatches.toString(),
-                            valueColor = MaterialTheme.colorScheme.onSurface,
-                        )
-                        InlineKpiRow(
-                            label = if (isBengali) "মোট জয়" else "Wins",
-                            value = totalWins.toString(),
-                            valueColor = playerXColor,
-                        )
-                        InlineKpiRow(
-                            label = if (isBengali) "সেরা ধারা" else "Best Streak",
-                            value = bestStreak.toString(),
-                            valueColor = primaryColor,
-                        )
-                    }
+                    )
+                    KpiHairlineDivider()
+                    KpiStatColumn(
+                        label = if (isBengali) "জয়" else "Wins",
+                        value = totalWins.toString(),
+                        valueColor = playerXColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KpiHairlineDivider()
+                    KpiStatColumn(
+                        label = if (isBengali) "ড্র" else "Draws",
+                        value = totalDraws.toString(),
+                        valueColor = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KpiHairlineDivider()
+                    KpiStatColumn(
+                        label = if (isBengali) "ধারা" else "Streak",
+                        value = bestStreak.toString(),
+                        valueColor = primaryColor,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
 
                 // Spring-animated distribution bar + compact inline legend
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutcomeDistributionBar(
                         wins = totalWins,
                         draws = totalDraws,
@@ -206,7 +265,7 @@ fun StatsScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // Mode Breakdown — pure cardless connected list group
+        // 2. Mode Breakdown — pure cardless connected list group
         SectionHeader(title = if (isBengali) "মোড অনুযায়ী ফলাফল" else "By Game Mode")
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -265,8 +324,7 @@ fun StatsScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // Achievements — airy borderless tonal grid
-        val unlockedCount = achievements.count { it.second.unlocked }
+        // 3. Achievements — airy borderless tonal grid
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -308,7 +366,7 @@ fun StatsScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // Recent Matches — pure cardless connected list group
+        // 4. Recent Matches — pure cardless connected list group
         SectionHeader(
             title = if (isBengali) "সাম্প্রতিক ম্যাচসমূহ" else "Recent Matches",
             subtitle = if (recentMatches.isNotEmpty()) {
@@ -367,23 +425,17 @@ fun StatsScreen(
 }
 
 @Composable
-private fun InlineKpiRow(
+private fun KpiStatColumn(
     label: String,
     value: String,
     valueColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge.copy(
@@ -391,8 +443,28 @@ private fun InlineKpiRow(
                 fontFeatureSettings = "tnum",
             ),
             color = valueColor,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun KpiHairlineDivider() {
+    val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(28.dp)
+            .background(palette.resolvedOutlineHairline(isDark).copy(alpha = 0.55f)),
+    )
 }
 
 @Composable
@@ -438,7 +510,7 @@ private fun WinRateArcGauge(
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 12.dp.toPx()
+            val strokeWidth = 13.dp.toPx()
             val minDim = size.minDimension
             if (!minDim.isFinite() || minDim <= strokeWidth * 1.2f) return@Canvas
 
@@ -473,7 +545,7 @@ private fun WinRateArcGauge(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "${(animatedRate * 100f).roundToInt()}%",
-                style = MaterialTheme.typography.titleLarge.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
                     fontFeatureSettings = "tnum",
                 ),

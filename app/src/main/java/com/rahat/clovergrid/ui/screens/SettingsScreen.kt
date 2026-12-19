@@ -63,7 +63,7 @@ import kotlin.math.roundToInt
  * - Audio & Haptics (sound toggle + volume slider, haptics toggle + intensity slider)
  * - Gameplay Defaults (default mode, variant, difficulty, show hints, custom X/O names)
  * - Data & History (clear match history / reset all stats with confirmation AlertDialogs)
- * - About Clover Grid (version 1.0.0, Material 3 Expressive 1.5.0 badge)
+ * - About Clover Grid (version 3.0.0, Material 3 Expressive 1.5.0 badge)
  */
 @Composable
 fun SettingsScreen(
@@ -384,7 +384,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = if (isBengali) "সংস্করণ 1.0.0" else "Version 1.0.0",
+                                text = if (isBengali) "সংস্করণ 3.0.0" else "Version 3.0.0",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -7,10 +7,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +55,7 @@ import com.rahat.clovergrid.ui.components.CheckCircleIcon
 import com.rahat.clovergrid.ui.components.ConnectedButtonGroup
 import com.rahat.clovergrid.ui.components.GamePieceCanvas
 import com.rahat.clovergrid.ui.components.LanguageIcon
+import com.rahat.clovergrid.ui.components.ResetIcon
 import com.rahat.clovergrid.ui.components.SplitSwatchMedallion
 import com.rahat.clovergrid.ui.theme.ApprovedPalettes
 import com.rahat.clovergrid.ui.theme.ExpressivePalette
@@ -59,15 +64,21 @@ import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
 
+private val DefaultPreviewBoard: List<Player> = listOf(
+    Player.X, Player.NONE, Player.O,
+    Player.NONE, Player.X, Player.NONE,
+    Player.O, Player.NONE, Player.X,
+)
+
 /**
- * Flagship Material 3 Expressive Theme & Style Studio for Clover Grid.
+ * Flagship Material 3 Expressive Theme & Style Studio for Clover Grid v3.0.0.
  *
  * Highlights:
- * - Sunlit gradient hero stage with live interactive 3×3 board preview
- * - Tactile horizontal palette gallery with sunlit gradient banners & spring scale pop
- * - Segmented Light-First / Dark appearance pill toggle
- * - Visual Piece Studio with large 42dp X/O previews and spring selection morphing
- * - Board Surface Studio showing live miniature texture previews
+ * - Sunlit gradient Hero Live Interactive Preview Stage with X/O color dots, Reset pill & elevated board
+ * - Auto-scrolling LazyRow Palette Gallery Carousel (11 vibrant sunlit palettes, zero nested clickables)
+ * - Segmented Light-First / Dark Mode appearance toggle
+ * - Visual Piece Studio with large 40dp X/O geometric previews & spring selection morphing
+ * - Board Surface Studio with live miniature texture previews
  * - Instant English / বাংলা language toggle
  */
 @Composable
@@ -87,52 +98,55 @@ fun ThemesScreen(
     val playerOColor = activePalette.resolvedPlayerOColor(isDark)
     val isBengali = settings.language == AppLanguage.BENGALI
 
-    var previewBoard by remember {
-        mutableStateOf(
-            listOf(
-                Player.X, Player.NONE, Player.O,
-                Player.NONE, Player.X, Player.NONE,
-                Player.O, Player.NONE, Player.X,
-            ),
-        )
-    }
+    var previewBoard by remember { mutableStateOf(DefaultPreviewBoard) }
 
     val heroStart = activePalette.resolvedHeroGradientStart(isDark)
     val heroEnd = activePalette.resolvedHeroGradientEnd(isDark)
     val heroBrush = Brush.linearGradient(
         colors = listOf(
-            heroStart.copy(alpha = if (isDark) 0.24f else 0.16f),
-            heroEnd.copy(alpha = if (isDark) 0.16f else 0.26f),
+            heroStart.copy(alpha = if (isDark) 0.26f else 0.18f),
+            heroEnd.copy(alpha = if (isDark) 0.18f else 0.28f),
         ),
     )
+
+    val paletteRowState = rememberLazyListState()
+    LaunchedEffect(settings.paletteId) {
+        val idx = ApprovedPalettes.indexOfFirst { it.id == settings.paletteId }
+        if (idx >= 0) {
+            runCatching {
+                paletteRowState.animateScrollToItem(idx)
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
             .padding(top = 14.dp, bottom = 112.dp),
     ) {
         // Editorial header
-        Text(
-            text = if (isBengali) "থিম স্টুডিও" else "Theme Studio",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = if (isBengali) 38.sp else 34.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = if (isBengali) {
-                "পছন্দের রঙ, পিস এবং বোর্ড এক ট্যাপে সাজিয়ে নিন"
-            } else {
-                "Craft your board with sunlit palettes & tactile styles"
-            },
-            style = MaterialTheme.typography.bodyMedium.copy(
-                lineHeight = if (isBengali) 22.sp else 19.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                text = if (isBengali) "থিম স্টুডিও" else "Theme Studio",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = if (isBengali) 38.sp else 34.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = if (isBengali) {
+                    "পছন্দের রঙ, পিস এবং বোর্ড এক ট্যাপে সাজিয়ে নিন"
+                } else {
+                    "Craft your board with sunlit palettes & tactile styles"
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = if (isBengali) 22.sp else 19.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Spacer(modifier = Modifier.height(18.dp))
 
@@ -140,6 +154,7 @@ fun ThemesScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 20.dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(activePalette.resolvedSurfaceLowest(isDark))
                 .background(heroBrush)
@@ -160,7 +175,11 @@ fun ThemesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(end = 8.dp),
+                    ) {
                         Text(
                             text = activePalette.displayName(isBengali),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -176,20 +195,71 @@ fun ThemesScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Surface(
-                        color = activePalette.resolvedSurfaceLowest(isDark).copy(alpha = 0.88f),
-                        shape = CircleShape,
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = if (isBengali) "ট্যাপ প্রিভিউ" else "Live Preview",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = primaryColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        )
+                        // Two-dot X/O Live Preview badge
+                        Surface(
+                            color = activePalette.resolvedSurfaceLowest(isDark).copy(alpha = 0.88f),
+                            shape = CircleShape,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(playerXColor),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(playerOColor),
+                                )
+                                Text(
+                                    text = if (isBengali) "প্রিভিউ" else "Live",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = primaryColor,
+                                )
+                            }
+                        }
+
+                        // Compact Reset preview pill
+                        if (previewBoard != DefaultPreviewBoard) {
+                            Surface(
+                                color = activePalette.resolvedSurfaceLowest(isDark).copy(alpha = 0.90f),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .expressivePress(pressedScale = 0.90f)
+                                    .clickable { previewBoard = DefaultPreviewBoard },
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ResetIcon(
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                Box(modifier = Modifier.size(212.dp)) {
+                // Elevated 212dp live interactive board frame
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    shadowElevation = 6.dp,
+                    color = Color.Transparent,
+                    modifier = Modifier.size(212.dp),
+                ) {
                     ExpressiveGameBoard(
                         board = previewBoard,
                         boardSize = 3,
@@ -228,9 +298,11 @@ fun ThemesScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // 2. Sunlit Palette Showcase Carousel (11 vibrant light-first palettes)
+        // 2. Sunlit Palette Showcase Carousel (full-bleed horizontal LazyRow)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -243,13 +315,13 @@ fun ThemesScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        LazyRow(
+            state = paletteRowState,
+            contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            ApprovedPalettes.forEach { palette ->
+            items(items = ApprovedPalettes, key = { it.id }) { palette ->
                 SunlitPaletteGalleryTile(
                     palette = palette,
                     selected = palette.id == settings.paletteId,
@@ -261,103 +333,106 @@ fun ThemesScreen(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // 3. Appearance Mode — sleek segmented M3E pill
-        SectionHeader(title = if (isBengali) "অ্যাপিয়ারেন্স" else "Appearance")
-        Spacer(modifier = Modifier.height(10.dp))
+        // Remaining studio sections padded cleanly at 20.dp
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            // 3. Appearance Mode — sleek segmented M3E pill
+            SectionHeader(title = if (isBengali) "অ্যাপিয়ারেন্স" else "Appearance")
+            Spacer(modifier = Modifier.height(10.dp))
 
-        ConnectedButtonGroup(
-            options = if (isBengali) listOf("সানলিট লাইট", "ডার্ক মোড") else listOf("Sunlit Light", "Dark Mode"),
-            selectedIndex = if (settings.darkMode) 1 else 0,
-            onOptionSelected = { index -> onDarkModeChange(index == 1) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+            ConnectedButtonGroup(
+                options = if (isBengali) listOf("সানলিট লাইট", "ডার্ক মোড") else listOf("Sunlit Light", "Dark Mode"),
+                selectedIndex = if (settings.darkMode) 1 else 0,
+                onOptionSelected = { index -> onDarkModeChange(index == 1) },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(26.dp))
 
-        // 4. Visual Piece Studio (6 expressive geometric styles)
-        SectionHeader(
-            title = if (isBengali) "পিস স্টাইল" else "Piece Styles",
-            subtitle = if (isBengali) "X ও O এর নকশা বেছে নিন" else "Choose your X & O mark craft",
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+            // 4. Visual Piece Studio (6 expressive geometric styles)
+            SectionHeader(
+                title = if (isBengali) "পিস স্টাইল" else "Piece Styles",
+                subtitle = if (isBengali) "X ও O এর নকশা বেছে নিন" else "Choose your X & O mark craft",
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-        val pieceRows = PieceStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            pieceRows.forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowItems.forEach { style ->
-                        PieceStyleStudioTile(
-                            style = style,
-                            selected = style == settings.pieceStyle,
-                            xColor = playerXColor,
-                            oColor = playerOColor,
-                            isBengali = isBengali,
-                            onClick = { onPieceStyleChange(style) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (rowItems.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        // 5. Board Surface Studio (4 tactile surface finishes with miniature visual previews)
-        SectionHeader(
-            title = if (isBengali) "বোর্ড সারফেস" else "Board Surface",
-            subtitle = if (isBengali) "গ্রিডের ফিনিশ ও গভীরতা" else "Grid finish & optical depth",
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        val boardRows = BoardStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            boardRows.forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowItems.forEach { style ->
-                        BoardStyleStudioTile(
-                            style = style,
-                            selected = style == settings.boardStyle,
-                            isBengali = isBengali,
-                            onClick = { onBoardStyleChange(style) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (rowItems.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
+            val pieceRows = PieceStyle.entries.chunked(2)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                pieceRows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { style ->
+                            PieceStyleStudioTile(
+                                style = style,
+                                selected = style == settings.pieceStyle,
+                                xColor = playerXColor,
+                                oColor = playerOColor,
+                                isBengali = isBengali,
+                                onClick = { onPieceStyleChange(style) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            // 5. Board Surface Studio (4 tactile surface finishes with miniature visual previews)
+            SectionHeader(
+                title = if (isBengali) "বোর্ড সারফেস" else "Board Surface",
+                subtitle = if (isBengali) "গ্রিডের ফিনিশ ও গভীরতা" else "Grid finish & optical depth",
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val boardRows = BoardStyle.entries.chunked(2)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                boardRows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { style ->
+                            BoardStyleStudioTile(
+                                style = style,
+                                selected = style == settings.boardStyle,
+                                isBengali = isBengali,
+                                onClick = { onBoardStyleChange(style) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            // 6. Language switcher
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LanguageIcon(modifier = Modifier.size(18.dp), tint = primaryColor)
+                SectionHeader(title = if (isBengali) "ভাষা (Language)" else "Language (ভাষা)")
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            ConnectedButtonGroup(
+                options = listOf("English", "বাংলা"),
+                selectedIndex = if (settings.language == AppLanguage.ENGLISH) 0 else 1,
+                onOptionSelected = { index ->
+                    onLanguageChange(if (index == 0) AppLanguage.ENGLISH else AppLanguage.BENGALI)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        // 6. Language switcher
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LanguageIcon(modifier = Modifier.size(18.dp), tint = primaryColor)
-            SectionHeader(title = if (isBengali) "ভাষা (Language)" else "Language (ভাষা)")
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-
-        ConnectedButtonGroup(
-            options = listOf("English", "বাংলা"),
-            selectedIndex = if (settings.language == AppLanguage.ENGLISH) 0 else 1,
-            onOptionSelected = { index ->
-                onLanguageChange(if (index == 0) AppLanguage.ENGLISH else AppLanguage.BENGALI)
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -603,7 +678,7 @@ private fun BoardStyleStudioTile(
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Miniature 2×2 surface texture preview
+        // Miniature 3-cell surface texture preview
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
