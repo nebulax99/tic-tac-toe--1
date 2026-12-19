@@ -1,10 +1,9 @@
 package com.rahat.clovergrid.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,14 +67,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Analytics, achievements, and match history screen for Clover Grid.
+ * Cardless Material 3 Expressive analytics, achievements, and match history screen.
  *
- * Displays:
- * - KPI hero row (Total Wins, Win Rate %, Best Streak) with tabular numerals
- * - Custom Canvas win-rate circular arc gauge and stacked win/loss/draw distribution bar
- * - Mode-by-mode breakdown in a connected expressive list group
- * - 12 achievement badges with scalloped medallions and progress bars
- * - Recent match history with tap-to-open [ReplaySheet]
+ * Designed with open tonal rhythm (no nested card borders) and strictly guarded
+ * Canvas geometry so spring animations settle smoothly at 60–120fps without crashes.
  */
 @Composable
 fun StatsScreen(
@@ -99,144 +93,122 @@ fun StatsScreen(
     val totalLosses = modeStats.sumOf { it.losses }
     val totalDraws = modeStats.sumOf { it.draws }
     val totalMatches = totalWins + totalLosses + totalDraws
-    val winRate = if (totalMatches > 0) (totalWins.toFloat() / totalMatches.toFloat()) else 0f
+    val winRate = if (totalMatches > 0) (totalWins.toFloat() / totalMatches.toFloat()).coerceIn(0f, 1f) else 0f
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 104.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp, bottom = 112.dp),
     ) {
-        // Header
         Text(
             text = if (isBengali) "পরিসংখ্যান" else "Statistics",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold,
+                lineHeight = if (isBengali) 38.sp else 34.sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = if (isBengali) {
-                "আপনার পারফরম্যান্স, অর্জন এবং খেলার ইতিহাস"
+                "আপনার খেলার ফলাফল, অর্জন ও ইতিহাস"
             } else {
-                "Your performance, achievements & match history"
+                "Performance overview, milestones & replays"
             },
-            style = MaterialTheme.typography.bodySmall.copy(
-                lineHeight = if (isBengali) 20.sp else 16.sp,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                lineHeight = if (isBengali) 22.sp else 19.sp,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // KPI Hero Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            StatsKpiTile(
-                title = if (isBengali) "মোট জয়" else "Total Wins",
-                value = totalWins.toString(),
-                accentColor = playerXColor,
-                modifier = Modifier.weight(1f),
-            )
-            StatsKpiTile(
-                title = if (isBengali) "জয়ের হার" else "Win Rate",
-                value = "${(winRate * 100f).roundToInt()}%",
-                accentColor = playerOColor,
-                modifier = Modifier.weight(1f),
-            )
-            StatsKpiTile(
-                title = if (isBengali) "সেরা ধারা" else "Best Streak",
-                value = bestStreak.toString(),
-                accentColor = primaryColor,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Custom Canvas circular win-rate arc & distribution bar card
+        // Unified cardless hero analytics surface (single clean tonal plane)
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(24.dp),
+            color = palette.resolvedSurfaceLow(isDark),
+            shape = RoundedCornerShape(30.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     WinRateArcGauge(
                         winRate = winRate,
                         winColor = playerXColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        trackColor = palette.resolvedSurfaceHigh(isDark),
                         isBengali = isBengali,
-                        modifier = Modifier.size(104.dp),
+                        modifier = Modifier.size(112.dp),
                     )
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = if (isBengali) "ফলাফল বিশ্লেষণ" else "Outcome Breakdown",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                        InlineKpiRow(
+                            label = if (isBengali) "মোট ম্যাচ" else "Matches",
+                            value = totalMatches.toString(),
+                            valueColor = MaterialTheme.colorScheme.onSurface,
                         )
-                        Text(
-                            text = if (isBengali) {
-                                "মোট $totalMatches টি সম্পন্ন ম্যাচ"
-                            } else {
-                                "$totalMatches completed matches"
-                            },
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        InlineKpiRow(
+                            label = if (isBengali) "মোট জয়" else "Wins",
+                            value = totalWins.toString(),
+                            valueColor = playerXColor,
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        OutcomeLegendRow(
-                            label = if (isBengali) "জয়" else "Wins",
-                            count = totalWins,
-                            color = playerXColor,
-                        )
-                        OutcomeLegendRow(
-                            label = if (isBengali) "ড্র" else "Draws",
-                            count = totalDraws,
-                            color = MaterialTheme.colorScheme.tertiary,
-                        )
-                        OutcomeLegendRow(
-                            label = if (isBengali) "পরাজয়" else "Losses",
-                            count = totalLosses,
-                            color = playerOColor,
+                        InlineKpiRow(
+                            label = if (isBengali) "সেরা ধারা" else "Best Streak",
+                            value = bestStreak.toString(),
+                            valueColor = primaryColor,
                         )
                     }
                 }
 
-                // Stacked horizontal distribution bar
-                OutcomeDistributionBar(
-                    wins = totalWins,
-                    draws = totalDraws,
-                    losses = totalLosses,
-                    winColor = playerXColor,
-                    drawColor = MaterialTheme.colorScheme.tertiary,
-                    lossColor = playerOColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(14.dp),
-                )
+                // Spring-animated distribution bar + compact inline legend
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutcomeDistributionBar(
+                        wins = totalWins,
+                        draws = totalDraws,
+                        losses = totalLosses,
+                        winColor = playerXColor,
+                        drawColor = MaterialTheme.colorScheme.tertiary,
+                        lossColor = playerOColor,
+                        trackColor = palette.resolvedSurfaceHigh(isDark),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(12.dp),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        CompactLegendDot(
+                            label = if (isBengali) "জয় $totalWins" else "Win $totalWins",
+                            color = playerXColor,
+                        )
+                        CompactLegendDot(
+                            label = if (isBengali) "ড্র $totalDraws" else "Draw $totalDraws",
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                        CompactLegendDot(
+                            label = if (isBengali) "হার $totalLosses" else "Loss $totalLosses",
+                            color = playerOColor,
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // Mode-by-mode breakdown in ConnectedListGroup
-        SectionHeader(
-            title = if (isBengali) "মোড অনুযায়ী পরিসংখ্যান" else "Mode Breakdown",
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+        // Mode Breakdown — pure cardless connected list group
+        SectionHeader(title = if (isBengali) "মোড অনুযায়ী ফলাফল" else "By Game Mode")
+        Spacer(modifier = Modifier.height(10.dp))
 
         val displayStats = if (modeStats.isNotEmpty()) {
             modeStats
@@ -258,7 +230,7 @@ fun StatsScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(palette.primary.copy(alpha = 0.14f)),
+                                .background(primaryColor.copy(alpha = 0.13f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -267,7 +239,7 @@ fun StatsScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum",
                                 ),
-                                color = palette.primary,
+                                color = primaryColor,
                             )
                         }
                     },
@@ -278,28 +250,22 @@ fun StatsScreen(
                         "W ${stat.wins} • D ${stat.draws} • L ${stat.losses}"
                     },
                     trailingContent = {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                            shape = CircleShape,
-                        ) {
-                            Text(
-                                text = "$rate%",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
+                        Text(
+                            text = "$rate%",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = if (games > 0) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     },
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // 12 Achievement Badges grid
+        // Achievements — airy borderless tonal grid
         val unlockedCount = achievements.count { it.second.unlocked }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -308,25 +274,25 @@ fun StatsScreen(
         ) {
             SectionHeader(title = if (isBengali) "অর্জনসমূহ" else "Achievements")
             Text(
-                text = "$unlockedCount / ${achievements.size}",
+                text = "$unlockedCount/${achievements.size}",
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
-                color = palette.primary,
+                color = primaryColor,
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
 
         val rows = achievements.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             rows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowItems.forEach { (def, progress) ->
-                        AchievementBadgeCard(
+                        AchievementTonalTile(
                             def = def,
                             progress = progress,
                             isBengali = isBengali,
@@ -340,52 +306,48 @@ fun StatsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
-        // Recent match history list
+        // Recent Matches — pure cardless connected list group
         SectionHeader(
             title = if (isBengali) "সাম্প্রতিক ম্যাচসমূহ" else "Recent Matches",
             subtitle = if (recentMatches.isNotEmpty()) {
-                if (isBengali) "রিপ্লে দেখতে যেকোনো ম্যাচে ট্যাপ করুন" else "Tap any match to launch replay"
+                if (isBengali) "রিপ্লে দেখতে যেকোনো ম্যাচে ট্যাপ করুন" else "Tap any match to replay"
             } else {
                 null
             },
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         if (recentMatches.isEmpty()) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.resolvedSurfaceLow(isDark))
+                    .padding(vertical = 28.dp, horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp, horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    TrophyIcon(
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (isBengali) "এখনো কোনো ম্যাচ খেলা হয়নি" else "No matches recorded yet",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (isBengali) {
-                            "একটি রাউন্ড শেষ করলে এখানে রিপ্লেসহ দেখা যাবে।"
-                        } else {
-                            "Finish a round to see it here with step-by-step replay."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                TrophyIcon(
+                    modifier = Modifier.size(30.dp),
+                    tint = primaryColor.copy(alpha = 0.65f),
+                )
+                Text(
+                    text = if (isBengali) "এখনো কোনো ম্যাচ খেলা হয়নি" else "No matches recorded yet",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (isBengali) {
+                        "একটি রাউন্ড শেষ করলেই এখানে রিপ্লেসহ দেখা যাবে।"
+                    } else {
+                        "Finish a round to unlock step-by-step replays."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
         } else {
             val shownMatches = recentMatches.take(15)
@@ -405,34 +367,53 @@ fun StatsScreen(
 }
 
 @Composable
-private fun StatsKpiTile(
-    title: String,
+private fun InlineKpiRow(
+    label: String,
     value: String,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
+    valueColor: Color,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(accentColor.copy(alpha = 0.11f))
-            .padding(vertical = 14.dp, horizontal = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = accentColor,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = valueColor,
+        )
+    }
+}
+
+@Composable
+private fun CompactLegendDot(
+    label: String,
+    color: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -445,23 +426,28 @@ private fun WinRateArcGauge(
     isBengali: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var target by remember(winRate) { mutableFloatStateOf(0f) }
-    LaunchedEffect(winRate) { target = winRate.coerceIn(0f, 1f) }
+    val safeTarget = if (winRate.isFinite()) winRate.coerceIn(0f, 1f) else 0f
+    var target by remember(safeTarget) { mutableFloatStateOf(0f) }
+    LaunchedEffect(safeTarget) { target = safeTarget }
     val rawAnimatedRate by animateFloatAsState(
         targetValue = target,
-        animationSpec = MotionTokens.slowSpatialSpec(),
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "winRateArc",
     )
-    val animatedRate = rawAnimatedRate.coerceIn(0f, 1f)
+    val animatedRate = if (rawAnimatedRate.isFinite()) rawAnimatedRate.coerceIn(0f, 1f) else 0f
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 11.dp.toPx()
-            val inset = strokeWidth / 2f
-            val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+            val strokeWidth = 12.dp.toPx()
+            val minDim = size.minDimension
+            if (!minDim.isFinite() || minDim <= strokeWidth * 1.2f) return@Canvas
+
+            val inset = strokeWidth * 0.5f
+            val arcW = (size.width - strokeWidth).coerceAtLeast(1f)
+            val arcH = (size.height - strokeWidth).coerceAtLeast(1f)
+            val arcSize = Size(arcW, arcH)
             val topLeft = Offset(inset, inset)
 
-            // Full background ring
             drawArc(
                 color = trackColor,
                 startAngle = -90f,
@@ -471,12 +457,12 @@ private fun WinRateArcGauge(
                 size = arcSize,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
             )
-            // Win-rate foreground arc
-            if (animatedRate > 0f) {
+            val sweep = (360f * animatedRate).coerceIn(0f, 360f)
+            if (sweep > 0.5f) {
                 drawArc(
                     color = winColor,
                     startAngle = -90f,
-                    sweepAngle = 360f * animatedRate,
+                    sweepAngle = sweep,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
@@ -494,49 +480,11 @@ private fun WinRateArcGauge(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = if (isBengali) "জয়" else "Win",
+                text = if (isBengali) "জয়ের হার" else "Win Rate",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun OutcomeLegendRow(
-    label: String,
-    count: Int,
-    color: Color,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(color),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }
 
@@ -548,31 +496,45 @@ private fun OutcomeDistributionBar(
     winColor: Color,
     drawColor: Color,
     lossColor: Color,
+    trackColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val total = (wins + draws + losses).coerceAtLeast(1).toFloat()
-    val hasData = (wins + draws + losses) > 0
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val totalCount = (wins + draws + losses).coerceAtLeast(0)
+    val hasData = totalCount > 0
+    val denom = totalCount.coerceAtLeast(1).toFloat()
+
+    var revealTarget by remember(totalCount) { mutableFloatStateOf(0f) }
+    LaunchedEffect(totalCount) { revealTarget = if (hasData) 1f else 0f }
+    val rawReveal by animateFloatAsState(
+        targetValue = revealTarget,
+        animationSpec = MotionTokens.slowSpatialSpec(),
+        label = "distBarReveal",
+    )
+    val reveal = if (rawReveal.isFinite()) rawReveal.coerceIn(0f, 1f) else 1f
 
     Canvas(modifier = modifier.clip(CircleShape)) {
-        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        if (size.width <= 0f || size.height <= 0f || !size.width.isFinite() || !size.height.isFinite()) {
+            return@Canvas
+        }
+        val radius = CornerRadius(size.height * 0.5f, size.height * 0.5f)
         drawRoundRect(color = trackColor, cornerRadius = radius, size = size)
 
-        if (hasData) {
-            val winW = (wins / total) * size.width
-            val drawW = (draws / total) * size.width
-            val lossW = (losses / total) * size.width
+        if (hasData && reveal > 0.01f) {
+            val activeWidth = size.width * reveal
+            val winW = ((wins / denom) * activeWidth).coerceAtLeast(0f)
+            val drawW = ((draws / denom) * activeWidth).coerceAtLeast(0f)
+            val lossW = ((losses / denom) * activeWidth).coerceAtLeast(0f)
 
             var currentX = 0f
-            if (winW > 0f) {
+            if (winW > 0.5f) {
                 drawRect(color = winColor, topLeft = Offset(currentX, 0f), size = Size(winW, size.height))
                 currentX += winW
             }
-            if (drawW > 0f) {
+            if (drawW > 0.5f) {
                 drawRect(color = drawColor, topLeft = Offset(currentX, 0f), size = Size(drawW, size.height))
                 currentX += drawW
             }
-            if (lossW > 0f) {
+            if (lossW > 0.5f) {
                 drawRect(color = lossColor, topLeft = Offset(currentX, 0f), size = Size(lossW, size.height))
             }
         }
@@ -580,12 +542,14 @@ private fun OutcomeDistributionBar(
 }
 
 @Composable
-private fun AchievementBadgeCard(
+private fun AchievementTonalTile(
     def: AchievementDef,
     progress: AchievementProgress,
     isBengali: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val primaryColor = MaterialTheme.colorScheme.primary
     val unlocked = progress.unlocked
     val fraction = if (def.targetProgress > 0) {
@@ -594,23 +558,22 @@ private fun AchievementBadgeCard(
         if (unlocked) 1f else 0f
     }
 
-    val badgeColor = if (unlocked) primaryColor else MaterialTheme.colorScheme.outlineVariant
-    val containerColor = if (unlocked) {
-        primaryColor.copy(alpha = 0.11f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val containerColor by animateColorAsState(
+        targetValue = if (unlocked) {
+            primaryColor.copy(alpha = if (isDark) 0.22f else 0.12f)
+        } else {
+            palette.resolvedSurfaceLow(isDark)
+        },
+        animationSpec = MotionTokens.fastEffectsSpec(),
+        label = "achBg_${def.id}",
+    )
+    val badgeColor = if (unlocked) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(containerColor)
-            .border(
-                width = 1.dp,
-                color = if (unlocked) primaryColor.copy(alpha = 0.35f) else Color.Transparent,
-                shape = RoundedCornerShape(20.dp),
-            )
-            .padding(12.dp),
+            .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -620,18 +583,15 @@ private fun AchievementBadgeCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(34.dp)
                     .clip(ScallopedBurstShape())
-                    .background(badgeColor.copy(alpha = if (unlocked) 0.24f else 0.18f)),
+                    .background(badgeColor.copy(alpha = if (unlocked) 0.22f else 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (unlocked) {
-                    CheckCircleIcon(modifier = Modifier.size(18.dp), tint = badgeColor)
+                    CheckCircleIcon(modifier = Modifier.size(16.dp), tint = badgeColor)
                 } else {
-                    SparkleIcon(
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    )
+                    SparkleIcon(modifier = Modifier.size(15.dp), tint = badgeColor)
                 }
             }
             Text(
@@ -669,10 +629,10 @@ private fun AchievementBadgeCard(
         LinearProgressIndicator(
             progress = { fraction },
             color = if (unlocked) primaryColor else MaterialTheme.colorScheme.secondary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            trackColor = palette.resolvedSurfaceHigh(isDark),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(5.dp)
                 .clip(CircleShape),
         )
     }
@@ -699,7 +659,9 @@ private fun MatchHistoryRow(
         Player.NONE -> if (isBengali) "ড্র" else "Draw"
     }
     val formattedDate = remember(match.timestampMs) {
-        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(match.timestampMs))
+        runCatching {
+            SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(match.timestampMs))
+        }.getOrDefault("")
     }
 
     ConnectedListGroupItem(
@@ -710,7 +672,7 @@ private fun MatchHistoryRow(
         leadingContent = {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(outcomeColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
@@ -729,8 +691,10 @@ private fun MatchHistoryRow(
             )
             append(" • ")
             append(if (isBengali) "${match.moves.size} চাল" else "${match.moves.size} moves")
-            append(" • ")
-            append(formattedDate)
+            if (formattedDate.isNotBlank()) {
+                append(" • ")
+                append(formattedDate)
+            }
         },
         trailingContent = {
             ChevronRightIcon(

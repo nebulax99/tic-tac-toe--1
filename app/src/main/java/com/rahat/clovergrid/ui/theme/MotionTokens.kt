@@ -45,14 +45,14 @@ import androidx.compose.ui.unit.dp
  */
 object MotionTokens {
     // Damping ratios
-    const val FastSpatialDamping: Float = 0.6f
-    const val DefaultSpatialDamping: Float = 0.8f
+    const val FastSpatialDamping: Float = 0.62f
+    const val DefaultSpatialDamping: Float = 0.78f
     const val SlowSpatialDamping: Float = 0.8f
     const val EffectsDamping: Float = 1.0f
 
     // Stiffness constants
-    const val FastSpatialStiffness: Float = 800f
-    const val DefaultSpatialStiffness: Float = 380f
+    const val FastSpatialStiffness: Float = 750f
+    const val DefaultSpatialStiffness: Float = 360f
     const val SlowSpatialStiffness: Float = 200f
     const val FastEffectsStiffness: Float = 3800f
     const val DefaultEffectsStiffness: Float = 1600f
@@ -218,7 +218,7 @@ val CloverMaterialShapes: Shapes = Shapes(
 fun Modifier.expressivePress(
     interactionSource: MutableInteractionSource? = null,
     enabled: Boolean = true,
-    pressedScale: Float = 0.94f,
+    pressedScale: Float = 0.93f,
     enableHaptics: Boolean = false,
     reducedMotion: Boolean = false,
 ): Modifier = composed {

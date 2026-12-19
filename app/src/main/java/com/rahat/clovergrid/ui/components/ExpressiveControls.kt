@@ -460,7 +460,11 @@ fun ExpressivePillNavBar(
                 animationSpec = MotionTokens.defaultSpatialSpec(),
                 label = "navPillPosition"
             )
-            val safeAnimatedPosition = if (animatedPosition.isNaN()) selectedIndex.toFloat() else animatedPosition
+            val safeAnimatedPosition = if (!animatedPosition.isFinite()) {
+                selectedIndex.toFloat()
+            } else {
+                animatedPosition.coerceIn(0f, (tabs.size - 1).toFloat())
+            }
             val offsetX = with(density) { (slotWidthDp.toPx() * safeAnimatedPosition).toDp() }
 
             // Spring-sliding active pill capsule
@@ -723,16 +727,21 @@ fun SplitSwatchMedallion(
     )
     val ringAlpha = rawRingAlpha.coerceIn(0f, 1f)
 
-    val infinite = rememberInfiniteTransition(label = "swatchRingSpin")
-    val spinDeg by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "swatchRingDeg"
-    )
+    val spinDeg = if (selected) {
+        val infinite = rememberInfiniteTransition(label = "swatchRingSpin")
+        val deg by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "swatchRingDeg"
+        )
+        deg
+    } else {
+        0f
+    }
 
     val scallopPath = remember { Path() }
     val interactionSource = remember { MutableInteractionSource() }
@@ -757,6 +766,7 @@ fun SplitSwatchMedallion(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val s = size.minDimension
+            if (s <= 0f || !s.isFinite()) return@Canvas
             val cx = size.width * 0.5f
             val cy = size.height * 0.5f
 
@@ -891,6 +901,7 @@ fun ScallopedWinBadge(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val s = size.minDimension
+            if (s <= 0f || !s.isFinite()) return@Canvas
             val cx = size.width * 0.5f
             val cy = size.height * 0.5f
 

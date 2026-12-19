@@ -1,9 +1,8 @@
 package com.rahat.clovergrid.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,14 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,15 +57,10 @@ import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
 
 /**
- * Visual customization studio for Clover Grid.
+ * Cardless Material 3 Expressive visual customization studio.
  *
- * Includes:
- * - Live interactive mini-board preview right at the top (tap tiles to toggle pieces)
- * - All 11 approved Sunlit Pastel-Tonal palettes via [SplitSwatchMedallion]
- * - Light-First default with optional Dark Mode toggle
- * - 6 Piece Style cards with live X/O [GamePieceCanvas] previews
- * - 4 Board Style selector chips
- * - Instant English / Bengali language switcher
+ * Removes boxy nested card clutter in favor of open tonal surfaces, crisp spring scale
+ * pops, and a single active rotating scalloped swatch medallion (zero idle GPU loops).
  */
 @Composable
 fun ThemesScreen(
@@ -86,7 +79,6 @@ fun ThemesScreen(
     val playerOColor = activePalette.resolvedPlayerOColor(isDark)
     val isBengali = settings.language == AppLanguage.BENGALI
 
-    // Local interactive mini-board state so users can play-test styles instantly
     var previewBoard by remember {
         mutableStateOf(
             listOf(
@@ -101,78 +93,69 @@ fun ThemesScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 104.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp, bottom = 112.dp),
     ) {
         Text(
             text = if (isBengali) "থিম ও স্টাইল" else "Themes & Style",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold,
+                lineHeight = if (isBengali) 38.sp else 34.sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = if (isBengali) {
-                "তাৎক্ষণিকভাবে রঙ, পিস, বোর্ড এবং ভাষা পরিবর্তন করুন"
+                "রঙ, পিস, বোর্ড এবং ভাষা এক ট্যাপে সাজান"
             } else {
-                "Instantly customize palette, pieces, board & language"
+                "Tune palette, pieces, board & language live"
             },
-            style = MaterialTheme.typography.bodySmall.copy(
-                lineHeight = if (isBengali) 20.sp else 16.sp,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                lineHeight = if (isBengali) 22.sp else 19.sp,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // Live interactive mini-board preview
+        // Open tonal live preview stage with fixed square bounds (prevents scroll measure jitter)
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(28.dp),
+            color = activePalette.resolvedSurfaceLow(isDark),
+            shape = RoundedCornerShape(30.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
-                        Text(
-                            text = if (isBengali) "লাইভ প্রিভিউ" else "Live Preview",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "${activePalette.displayName(isBengali)} • ${pieceStyleLabel(settings.pieceStyle, isBengali)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Surface(
-                        color = primaryColor.copy(alpha = 0.14f),
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            text = if (isBengali) "ট্যাপ করুন" else "Interactive",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = primaryColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                    Text(
+                        text = "${activePalette.displayName(isBengali)} • ${pieceStyleLabel(settings.pieceStyle, isBengali)}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(end = 8.dp),
+                    )
+                    Text(
+                        text = if (isBengali) "ট্যাপ প্রিভিউ" else "Tap tiles",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = primaryColor,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(primaryColor.copy(alpha = 0.13f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.64f)
-                        .widthIn(max = 220.dp)
-                        .aspectRatio(1f),
-                ) {
+                Box(modifier = Modifier.size(208.dp)) {
                     ExpressiveGameBoard(
                         board = previewBoard,
                         boardSize = 3,
@@ -209,50 +192,11 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // Appearance: Light-First default + optional Dark Mode toggle
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isBengali) "ডার্ক মোড" else "Dark Mode",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (isBengali) {
-                            "সানলিট লাইট থিম ডিফল্ট হিসেবে সেট করা আছে"
-                        } else {
-                            "Sunlit light-first palette is enabled by default"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = settings.darkMode,
-                    onCheckedChange = onDarkModeChange,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        // All 11 approved palettes with SplitSwatchMedallion
+        // Borderless airy palette medallion strip (only selected medallion spins!)
         SectionHeader(
             title = if (isBengali) "রঙের প্যালেট (${ApprovedPalettes.size})" else "Color Palettes (${ApprovedPalettes.size})",
-            subtitle = if (isBengali) "অনুমোদিত সানলিট প্যাস্টেল-টোনাল থিম" else "Curated Sunlit Pastel-Tonal themes",
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -260,12 +204,13 @@ fun ThemesScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ApprovedPalettes.forEach { palette ->
-                PaletteSwatchCard(
+                PaletteSwatchItem(
                     palette = palette,
                     selected = palette.id == settings.paletteId,
+                    isBengali = isBengali,
                     onClick = { onPaletteChange(palette.id) },
                 )
             }
@@ -273,22 +218,53 @@ fun ThemesScreen(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // 6 Piece Style cards with live GamePieceCanvas previews
-        SectionHeader(
-            title = if (isBengali) "পিস স্টাইল (${PieceStyle.entries.size})" else "Piece Styles (${PieceStyle.entries.size})",
-            subtitle = if (isBengali) "X এবং O চিহ্নের নকশা নির্বাচন করুন" else "Choose the look of your X & O marks",
-        )
+        // Appearance toggle row — clean cardless tonal pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(activePalette.resolvedSurfaceLow(isDark))
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = if (isBengali) "ডার্ক মোড" else "Dark Mode",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (isBengali) {
+                        "ডিফল্ট: সানলিট লাইট প্যাস্টেল"
+                    } else {
+                        "Default: Sunlit light pastel"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = settings.darkMode,
+                onCheckedChange = onDarkModeChange,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // 6 Piece Styles — sleek borderless tonal tiles
+        SectionHeader(title = if (isBengali) "পিস স্টাইল" else "Piece Styles")
         Spacer(modifier = Modifier.height(10.dp))
 
         val pieceRows = PieceStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             pieceRows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowItems.forEach { style ->
-                        PieceStylePreviewCard(
+                        PieceStyleTonalTile(
                             style = style,
                             selected = style == settings.pieceStyle,
                             xColor = playerXColor,
@@ -305,24 +281,21 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // 4 Board Style selector chips
-        SectionHeader(
-            title = if (isBengali) "বোর্ড স্টাইল" else "Board Style",
-            subtitle = if (isBengali) "গ্রিড সারফেস এবং বর্ডারের ধরন" else "Surface feel and optical grid depth",
-        )
+        // 4 Board Styles — clean borderless connected tonal selector
+        SectionHeader(title = if (isBengali) "বোর্ড স্টাইল" else "Board Style")
         Spacer(modifier = Modifier.height(10.dp))
 
         val boardRows = BoardStyle.entries.chunked(2)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             boardRows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowItems.forEach { style ->
-                        BoardStyleChipCard(
+                        BoardStyleTonalTile(
                             style = style,
                             selected = style == settings.boardStyle,
                             isBengali = isBengali,
@@ -337,20 +310,14 @@ fun ThemesScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // Instant Language Toggle (English / বাংলা)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LanguageIcon(
-                modifier = Modifier.size(20.dp),
-                tint = primaryColor,
-            )
-            SectionHeader(
-                title = if (isBengali) "ভাষা (Language)" else "Language (ভাষা)",
-            )
+            LanguageIcon(modifier = Modifier.size(18.dp), tint = primaryColor)
+            SectionHeader(title = if (isBengali) "ভাষা (Language)" else "Language (ভাষা)")
         }
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -366,67 +333,49 @@ fun ThemesScreen(
 }
 
 @Composable
-private fun PaletteSwatchCard(
+private fun PaletteSwatchItem(
     palette: ExpressivePalette,
     selected: Boolean,
+    isBengali: Boolean,
     onClick: () -> Unit,
 ) {
     val isDark = LocalCloverDarkTheme.current
     val resolvedPrimary = palette.colorScheme(isDark).primary
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) resolvedPrimary else Color.Transparent,
-        animationSpec = MotionTokens.fastEffectsSpec(),
-        label = "paletteBorder_${palette.id}",
+    val rawScale by animateFloatAsState(
+        targetValue = if (selected) 1.06f else 1f,
+        animationSpec = MotionTokens.fastSpatialSpec(),
+        label = "swatchScale_${palette.id}",
     )
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            resolvedPrimary.copy(alpha = 0.14f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = MotionTokens.fastEffectsSpec(),
-        label = "paletteBg_${palette.id}",
-    )
+    val scale = if (rawScale.isFinite()) rawScale.coerceIn(0.85f, 1.2f) else 1f
 
     Column(
         modifier = Modifier
-            .width(96.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(bgColor)
-            .border(2.dp, borderColor, RoundedCornerShape(22.dp))
+            .width(74.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(18.dp))
             .expressivePress()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+            .padding(vertical = 6.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(contentAlignment = Alignment.TopEnd) {
-            SplitSwatchMedallion(
-                primaryColor = palette.resolvedPlayerXColor(isDark),
-                secondaryColor = palette.resolvedPlayerOColor(isDark),
-                modifier = Modifier.size(50.dp),
-            )
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CheckCircleIcon(
-                        modifier = Modifier.size(16.dp),
-                        tint = resolvedPrimary,
-                    )
-                }
-            }
-        }
+        SplitSwatchMedallion(
+            primaryColor = resolvedPrimary,
+            playerXColor = palette.resolvedPlayerXColor(isDark),
+            playerOColor = palette.resolvedPlayerOColor(isDark),
+            selected = selected,
+            modifier = Modifier.size(56.dp),
+            onClick = onClick,
+        )
         Text(
-            text = palette.name,
+            text = palette.displayName(isBengali),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (selected) resolvedPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -435,7 +384,7 @@ private fun PaletteSwatchCard(
 }
 
 @Composable
-private fun PieceStylePreviewCard(
+private fun PieceStyleTonalTile(
     style: PieceStyle,
     selected: Boolean,
     xColor: Color,
@@ -445,11 +394,13 @@ private fun PieceStylePreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            palette.primary.copy(alpha = 0.13f)
+            primaryColor.copy(alpha = if (isDark) 0.24f else 0.14f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            palette.resolvedSurfaceLow(isDark)
         },
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "pieceBg_${style.name}",
@@ -457,18 +408,11 @@ private fun PieceStylePreviewCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(bgColor)
-            .border(
-                BorderStroke(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) palette.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                ),
-                RoundedCornerShape(20.dp),
-            )
             .expressivePress()
             .clickable(onClick = onClick)
-            .padding(14.dp),
+            .padding(vertical = 14.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -482,7 +426,7 @@ private fun PieceStylePreviewCard(
                 color = xColor,
                 secondaryColor = oColor,
                 progress = 1f,
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(34.dp),
             )
             GamePieceCanvas(
                 player = Player.O,
@@ -490,7 +434,7 @@ private fun PieceStylePreviewCard(
                 color = oColor,
                 secondaryColor = xColor,
                 progress = 1f,
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(34.dp),
             )
         }
 
@@ -499,17 +443,14 @@ private fun PieceStylePreviewCard(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (selected) {
-                CheckCircleIcon(
-                    modifier = Modifier.size(14.dp),
-                    tint = palette.primary,
-                )
+                CheckCircleIcon(modifier = Modifier.size(14.dp), tint = primaryColor)
             }
             Text(
                 text = pieceStyleLabel(style, isBengali),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -518,7 +459,7 @@ private fun PieceStylePreviewCard(
 }
 
 @Composable
-private fun BoardStyleChipCard(
+private fun BoardStyleTonalTile(
     style: BoardStyle,
     selected: Boolean,
     isBengali: Boolean,
@@ -526,57 +467,53 @@ private fun BoardStyleChipCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalExpressivePalette.current
-    Surface(
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+    val isDark = LocalCloverDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            primaryColor.copy(alpha = if (isDark) 0.24f else 0.14f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            palette.resolvedSurfaceLow(isDark)
         },
-        shape = RoundedCornerShape(18.dp),
-        border = if (selected) {
-            BorderStroke(1.8.dp, palette.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-        },
+        animationSpec = MotionTokens.fastEffectsSpec(),
+        label = "boardBg_${style.name}",
+    )
+
+    Column(
         modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(bgColor)
             .expressivePress()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = boardStyleLabel(style, isBengali),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (selected) {
-                    CheckCircleIcon(
-                        modifier = Modifier.size(16.dp),
-                        tint = palette.primary,
-                    )
-                }
-            }
             Text(
-                text = boardStyleDesc(style, isBengali),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = boardStyleLabel(style, isBengali),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                ),
+                color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (selected) {
+                CheckCircleIcon(modifier = Modifier.size(15.dp), tint = primaryColor)
+            }
         }
+        Text(
+            text = boardStyleDesc(style, isBengali),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -591,8 +528,8 @@ internal fun boardStyleLabel(style: BoardStyle, isBengali: Boolean): String = wh
 }
 
 private fun boardStyleDesc(style: BoardStyle, isBengali: Boolean): String = when (style) {
-    BoardStyle.SOFT_TONAL -> if (isBengali) "নরম ছায়াময় সারফেস" else "Soft elevated surfaces"
-    BoardStyle.CRISP_HAIRLINE -> if (isBengali) "পরিষ্কার পাতলা লাইন" else "Sharp hairline borders"
-    BoardStyle.PAPER_GRID -> if (isBengali) "উষ্ণ কাগজের অনুভূতি" else "Warm matte paper feel"
-    BoardStyle.GLASSY_MIST -> if (isBengali) "স্বচ্ছ রঙিন স্তর" else "Translucent frosted tint"
+    BoardStyle.SOFT_TONAL -> if (isBengali) "নরম টোনাল সারফেস" else "Soft tonal planes"
+    BoardStyle.CRISP_HAIRLINE -> if (isBengali) "পরিষ্কার পাতলা লাইন" else "Sharp hairline grid"
+    BoardStyle.PAPER_GRID -> if (isBengali) "উষ্ণ কাগজের অনুভূতি" else "Warm matte paper"
+    BoardStyle.GLASSY_MIST -> if (isBengali) "স্বচ্ছ রঙিন স্তর" else "Frosted mist tint"
 }
