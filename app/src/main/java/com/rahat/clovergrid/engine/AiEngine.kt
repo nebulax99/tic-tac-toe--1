@@ -561,6 +561,7 @@ object AiEngine {
                     player -> mine++
                     opponent -> theirs++
                     Player.NONE -> Unit
+                    else -> Unit
                 }
             }
             if (mine > 0 && theirs > 0) continue
@@ -578,6 +579,7 @@ object AiEngine {
                 player -> score += cellPositionalWeight(i, variant.size)
                 opponent -> score -= cellPositionalWeight(i, variant.size)
                 Player.NONE -> Unit
+                else -> Unit
             }
         }
 
@@ -618,6 +620,7 @@ object AiEngine {
                         if (cell != oppExpiring) theirsFresh++
                     }
                     Player.NONE -> Unit
+                    else -> Unit
                 }
             }
 

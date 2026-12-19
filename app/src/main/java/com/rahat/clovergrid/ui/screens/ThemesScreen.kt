@@ -363,7 +363,7 @@ private fun PaletteSwatchCard(
 ) {
     val borderColor by animateColorAsState(
         targetValue = if (selected) palette.primary else Color.Transparent,
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "paletteBorder_${palette.id}",
     )
     val bgColor by animateColorAsState(
@@ -372,7 +372,7 @@ private fun PaletteSwatchCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "paletteBg_${palette.id}",
     )
 
@@ -439,7 +439,7 @@ private fun PieceStylePreviewCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "pieceBg_${style.name}",
     )
 

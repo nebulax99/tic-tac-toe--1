@@ -477,6 +477,7 @@ object GameEngine {
                         break
                     }
                     Player.NONE -> Unit
+                    else -> Unit
                 }
             }
             if (!blocked && count > maxCount) {

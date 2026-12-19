@@ -369,7 +369,10 @@ data class UserSettings(
     val defaultVariant: BoardVariant = BoardVariant.CLASSIC_3X3,
     val defaultDifficulty: Difficulty = Difficulty.HARD,
     val defaultMode: GameMode = GameMode.VS_AI
-)
+) {
+    val hapticIntensity: Float
+        get() = hapticsIntensity
+}
 
 /**
  * Complete immutable UI state snapshot observed by Compose screens.
@@ -407,6 +410,27 @@ data class GameUiState(
     /**
      * True when the user can undo at least one move.
      */
+    val currentPlayer: Player
+        get() = activePlayer
+
+    val scoreX: Int
+        get() = sessionWinsX
+
+    val scoreO: Int
+        get() = sessionWinsO
+
+    val draws: Int
+        get() = sessionDraws
+
+    val moveHistory: List<MoveRecord>
+        get() = moves
+
+    val fadingIndex: Int?
+        get() = if (activePlayer == Player.X) fadingXIndex else fadingOIndex
+
+    val currentStreak: Int
+        get() = statsByKey["${mode.name}|${variant.name}|${difficulty.name}"]?.currentStreak ?: 0
+
     val canUndo: Boolean
         get() = moves.isNotEmpty() && !isAiThinking
 

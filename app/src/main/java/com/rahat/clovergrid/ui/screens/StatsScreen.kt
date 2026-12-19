@@ -441,7 +441,7 @@ private fun WinRateArcGauge(
     LaunchedEffect(winRate) { target = winRate.coerceIn(0f, 1f) }
     val animatedRate by animateFloatAsState(
         targetValue = target,
-        animationSpec = MotionTokens.SlowSpatial,
+        animationSpec = MotionTokens.slowSpatialSpec(),
         label = "winRateArc",
     )
 

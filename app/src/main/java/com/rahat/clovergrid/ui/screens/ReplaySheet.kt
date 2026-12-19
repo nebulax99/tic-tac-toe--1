@@ -106,7 +106,7 @@ fun ReplaySheet(
         for (i in 0 until currentStep.coerceAtMost(totalMoves)) {
             val move = match.moves[i]
             if (move.index in cells.indices) {
-                if (match.variant == BoardVariant.INFINITE_3X3) {
+                if (match.variant == BoardVariant.DECAY_3X3) {
                     val queue = if (move.player == Player.X) xQueue else oQueue
                     if (queue.size >= 3) {
                         val oldest = queue.removeFirst()
@@ -123,7 +123,7 @@ fun ReplaySheet(
     val showWinLine = currentStep >= totalMoves && match.winningLine.isNotEmpty()
     val winLineProgress by animateFloatAsState(
         targetValue = if (showWinLine) 1f else 0f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "replayWinLine",
     )
 

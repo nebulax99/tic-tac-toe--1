@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -426,7 +427,7 @@ fun ExpressivePillNavBar(
             val targetPosition = if (isDragging == 1) dragFraction else selectedIndex.toFloat()
             val animatedPosition by animateFloatAsState(
                 targetValue = targetPosition,
-                animationSpec = MotionTokens.DefaultSpatial,
+                animationSpec = MotionTokens.defaultSpatialSpec(),
                 label = "navPillPosition"
             )
             val offsetX = with(density) { (slotWidthDp.toPx() * animatedPosition).toDp() }
@@ -671,12 +672,12 @@ fun SplitSwatchMedallion(
     val palette = LocalExpressivePalette.current
     val ringScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.72f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "swatchRingScale"
     )
     val ringAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "swatchRingAlpha"
     )
 
@@ -901,5 +902,163 @@ fun ScallopedWinBadge(
         }
 
         content()
+    }
+}
+
+
+// ── Compatibility Overloads for Multi-Screen Call Sites ────────────────────────
+
+@Composable
+fun ConnectedButtonGroup(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = LocalExpressivePalette.current.surfaceHigh,
+    selectedPillColor: Color = LocalExpressivePalette.current.surfaceLowest,
+    selectedTextColor: Color = MaterialTheme.colorScheme.primary,
+    unselectedTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    height: Dp = 44.dp,
+    innerPadding: Dp = 4.dp
+) {
+    if (options.isEmpty()) return
+    val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val indices = remember(options.size) { options.indices.toList() }
+    ConnectedButtonGroup(
+        options = indices,
+        selectedOption = safeIndex,
+        onOptionSelected = onOptionSelected,
+        labelProvider = { idx -> options.getOrElse(idx) { "" } },
+        modifier = modifier,
+        containerColor = containerColor,
+        selectedPillColor = selectedPillColor,
+        selectedTextColor = selectedTextColor,
+        unselectedTextColor = unselectedTextColor,
+        height = height,
+        innerPadding = innerPadding
+    )
+}
+
+@Composable
+fun ExpressiveFloatingToolbar(
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit
+) {
+    val palette = LocalExpressivePalette.current
+    Surface(
+        modifier = modifier
+            .shadow(
+                elevation = 10.dp,
+                shape = CircleShape,
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            ),
+        shape = CircleShape,
+        color = palette.surfaceLowest.copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, palette.outlineHairline.copy(alpha = 0.7f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            content = actions
+        )
+    }
+}
+
+@Composable
+fun ConnectedListGroupItem(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit = {}
+) {
+    val position = when {
+        count <= 1 -> ConnectedGroupPosition.SINGLE
+        index <= 0 -> ConnectedGroupPosition.FIRST
+        index >= count - 1 -> ConnectedGroupPosition.LAST
+        else -> ConnectedGroupPosition.MIDDLE
+    }
+    ConnectedListGroupItem(
+        position = position,
+        onClick = onClick,
+        modifier = modifier,
+        selected = selected,
+        enabled = enabled,
+        leadingContent = leadingContent,
+        trailingContent = trailingContent,
+        headline = title,
+        supportingText = subtitle
+    )
+}
+
+@Composable
+fun SplitSwatchMedallion(
+    primaryColor: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier.size(50.dp),
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    SplitSwatchMedallion(
+        primaryColor = primaryColor,
+        playerXColor = primaryColor,
+        playerOColor = secondaryColor,
+        selected = selected,
+        modifier = modifier,
+        onClick = onClick
+    )
+}
+
+@Composable
+fun ScallopedWinBadge(
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalExpressivePalette.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surfaceLowest,
+        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.35f)),
+        tonalElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(accentColor, ScallopedBurstShape(12, 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                TrophyIcon(
+                    modifier = Modifier.size(20.dp),
+                    tint = Color.White
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = accentColor
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

@@ -215,7 +215,7 @@ fun SettingsScreen(
                         onOptionSelected = { index ->
                             onSettingsChange(
                                 settings.copy(
-                                    defaultMode = if (index == 0) GameMode.VS_AI else GameMode.TWO_PLAYER,
+                                    defaultMode = if (index == 0) GameMode.VS_AI else GameMode.LOCAL_2P,
                                 ),
                             )
                         },
@@ -234,8 +234,8 @@ fun SettingsScreen(
                         options = BoardVariant.entries.map {
                             when (it) {
                                 BoardVariant.CLASSIC_3X3 -> "3×3"
-                                BoardVariant.INFINITE_3X3 -> "3×3 ∞"
-                                BoardVariant.QUICK_4X4 -> "4×4"
+                                BoardVariant.DECAY_3X3 -> "3×3 ∞"
+                                BoardVariant.EXTENDED_4X4 -> "4×4"
                                 BoardVariant.STRATEGY_5X5 -> "5×5"
                             }
                         },

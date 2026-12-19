@@ -231,7 +231,7 @@ private fun CloverGridApp(
                             contentAlignment = Alignment.Center
                         ) {
                             TrophyIcon(
-                                color = palette.resolvedSurfaceLowest(state.settings.darkMode),
+                                tint = palette.resolvedSurfaceLowest(state.settings.darkMode),
                                 modifier = Modifier.size(20.dp)
                             )
                         }

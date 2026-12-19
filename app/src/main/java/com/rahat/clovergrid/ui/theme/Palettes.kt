@@ -60,6 +60,13 @@ data class ExpressivePalette(
     val outlineHairline: Color,
 ) {
     /** Returns the localized palette display name. */
+    val name: String get() = nameEn
+    val primary: Color get() = lightColorScheme.primary
+    val onPrimary: Color get() = lightColorScheme.onPrimary
+    val secondary: Color get() = lightColorScheme.secondary
+    val tertiary: Color get() = lightColorScheme.tertiary
+    val accentColor: Color get() = playerOColor
+
     fun displayName(isBengali: Boolean): String = if (isBengali) nameBn else nameEn
 
     /** Returns the active Material 3 [ColorScheme] for the requested theme mode. */

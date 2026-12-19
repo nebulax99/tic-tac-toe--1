@@ -143,7 +143,7 @@ fun GameScreen(
     }
     val winLineProgress by animateFloatAsState(
         targetValue = targetLineProgress,
-        animationSpec = MotionTokens.SlowSpatial,
+        animationSpec = MotionTokens.slowSpatialSpec(),
         label = "winLineProgress",
     )
 
@@ -197,7 +197,7 @@ fun GameScreen(
                 options = modeOptions,
                 selectedIndex = if (uiState.mode == GameMode.VS_AI) 0 else 1,
                 onOptionSelected = { index ->
-                    onModeChange(if (index == 0) GameMode.VS_AI else GameMode.TWO_PLAYER)
+                    onModeChange(if (index == 0) GameMode.VS_AI else GameMode.LOCAL_2P)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -216,8 +216,8 @@ fun GameScreen(
             // AI Difficulty pill row (animates in/out cleanly)
             AnimatedVisibility(
                 visible = uiState.mode == GameMode.VS_AI,
-                enter = expandVertically(MotionTokens.DefaultSpatial) + fadeIn(MotionTokens.FastEffects),
-                exit = shrinkVertically(MotionTokens.DefaultSpatial) + fadeOut(MotionTokens.FastEffects),
+                enter = expandVertically(MotionTokens.defaultSpatialSpec()) + fadeIn(MotionTokens.fastEffectsSpec()),
+                exit = shrinkVertically(MotionTokens.defaultSpatialSpec()) + fadeOut(MotionTokens.fastEffectsSpec()),
             ) {
                 Column {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -281,12 +281,12 @@ fun GameScreen(
                     visible = isFinished,
                     enter = scaleIn(
                         initialScale = 0.72f,
-                        animationSpec = MotionTokens.DefaultSpatial,
-                    ) + fadeIn(MotionTokens.FastEffects),
+                        animationSpec = MotionTokens.defaultSpatialSpec(),
+                    ) + fadeIn(MotionTokens.fastEffectsSpec()),
                     exit = scaleOut(
                         targetScale = 0.8f,
-                        animationSpec = MotionTokens.FastEffects,
-                    ) + fadeOut(MotionTokens.FastEffects),
+                        animationSpec = MotionTokens.fastEffectsSpec(),
+                    ) + fadeOut(MotionTokens.fastEffectsSpec()),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     val badgeColor = when (uiState.winResult?.winner) {
@@ -326,7 +326,7 @@ fun GameScreen(
 
             // Infinite mode rule hint pill when applicable
             AnimatedVisibility(
-                visible = uiState.variant == BoardVariant.INFINITE_3X3 && !isFinished,
+                visible = uiState.variant == BoardVariant.DECAY_3X3 && !isFinished,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
@@ -482,7 +482,7 @@ private fun GameHeader(
             currentPlayer == Player.X -> playerXColor
             else -> playerOColor
         },
-        animationSpec = MotionTokens.DefaultEffects,
+        animationSpec = MotionTokens.defaultEffectsSpec(),
         label = "turnIndicatorColor",
     )
 
@@ -555,7 +555,7 @@ private fun GameHeader(
                 AnimatedContent(
                     targetState = statusText,
                     transitionSpec = {
-                        (fadeIn(MotionTokens.FastEffects) togetherWith fadeOut(MotionTokens.FastEffects))
+                        (fadeIn(MotionTokens.fastEffectsSpec()) togetherWith fadeOut(MotionTokens.fastEffectsSpec()))
                     },
                     label = "statusText",
                 ) { text ->
@@ -592,7 +592,7 @@ private fun VariantChipsRow(
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
                 },
-                animationSpec = MotionTokens.FastEffects,
+                animationSpec = MotionTokens.fastEffectsSpec(),
                 label = "variantBg_${variant.name}",
             )
             val contentColor by animateColorAsState(
@@ -601,7 +601,7 @@ private fun VariantChipsRow(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                animationSpec = MotionTokens.FastEffects,
+                animationSpec = MotionTokens.fastEffectsSpec(),
                 label = "variantFg_${variant.name}",
             )
 
@@ -653,7 +653,7 @@ private fun DifficultyPillsRow(
                 } else {
                     Color.Transparent
                 },
-                animationSpec = MotionTokens.FastEffects,
+                animationSpec = MotionTokens.fastEffectsSpec(),
                 label = "diffBg_${difficulty.name}",
             )
             val fg by animateColorAsState(
@@ -662,7 +662,7 @@ private fun DifficultyPillsRow(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 },
-                animationSpec = MotionTokens.FastEffects,
+                animationSpec = MotionTokens.fastEffectsSpec(),
                 label = "diffFg_${difficulty.name}",
             )
 
@@ -745,7 +745,7 @@ private fun ScoreColumn(
         } else {
             accentColor.copy(alpha = 0.07f)
         },
-        animationSpec = MotionTokens.DefaultEffects,
+        animationSpec = MotionTokens.defaultEffectsSpec(),
         label = "scoreBg_$label",
     )
     val borderColor by animateColorAsState(
@@ -754,7 +754,7 @@ private fun ScoreColumn(
         } else {
             Color.Transparent
         },
-        animationSpec = MotionTokens.DefaultEffects,
+        animationSpec = MotionTokens.defaultEffectsSpec(),
         label = "scoreBorder_$label",
     )
 
@@ -1011,7 +1011,7 @@ private fun BoardCellTile(
             isFading -> activeAccent.copy(alpha = 0.10f)
             else -> baseTileColor
         },
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "tileColor",
     )
 
@@ -1031,7 +1031,7 @@ private fun BoardCellTile(
     }
     val pieceProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = MotionTokens.FastSpatial,
+        animationSpec = MotionTokens.fastSpatialSpec(),
         label = "pieceProgress",
     )
 
@@ -1118,8 +1118,8 @@ private fun ToolbarActionButton(
 
 internal fun variantLabel(variant: BoardVariant, isBengali: Boolean): String = when (variant) {
     BoardVariant.CLASSIC_3X3 -> if (isBengali) "৩×৩ ক্লাসিক" else "3×3 Classic"
-    BoardVariant.INFINITE_3X3 -> if (isBengali) "৩×৩ অসীম" else "3×3 Infinite"
-    BoardVariant.QUICK_4X4 -> if (isBengali) "৪×৪ কুইক" else "4×4 Quick"
+    BoardVariant.DECAY_3X3 -> if (isBengali) "৩×৩ অসীম" else "3×3 Infinite"
+    BoardVariant.EXTENDED_4X4 -> if (isBengali) "৪×৪ কুইক" else "4×4 Quick"
     BoardVariant.STRATEGY_5X5 -> if (isBengali) "৫×৫ স্ট্র্যাটেজি" else "5×5 Strategy"
 }
 
@@ -1127,7 +1127,7 @@ internal fun difficultyLabel(difficulty: Difficulty, isBengali: Boolean): String
     Difficulty.EASY -> if (isBengali) "সহজ" else "Easy"
     Difficulty.MEDIUM -> if (isBengali) "মাঝারি" else "Medium"
     Difficulty.HARD -> if (isBengali) "কঠিন" else "Hard"
-    Difficulty.EXPERT -> if (isBengali) "বিশেষজ্ঞ" else "Expert"
+    Difficulty.UNBEATABLE -> if (isBengali) "বিশেষজ্ঞ" else "Expert"
 }
 
 private fun Color.luminance(): Float = 0.299f * red + 0.587f * green + 0.114f * blue

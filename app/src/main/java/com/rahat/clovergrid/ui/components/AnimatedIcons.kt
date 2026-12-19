@@ -40,17 +40,17 @@ fun PlayIcon(
 ) {
     val fillFraction by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "playIconFill"
     )
     val iconScale by animateFloatAsState(
         targetValue = if (selected) 1.08f else 1f,
-        animationSpec = MotionTokens.FastSpatial,
+        animationSpec = MotionTokens.fastSpatialSpec(),
         label = "playIconScale"
     )
     val tilt by animateFloatAsState(
         targetValue = if (selected) 6f else 0f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "playIconTilt"
     )
 
@@ -109,7 +109,7 @@ fun StatsIcon(
 ) {
     val active by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "statsIconActive"
     )
 
@@ -166,12 +166,12 @@ fun ThemesIcon(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (selected) -14f else 0f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "themesRotation"
     )
     val fillAlpha by animateFloatAsState(
         targetValue = if (selected) 0.22f else 0f,
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "themesFill"
     )
     val path = remember { Path() }
@@ -220,12 +220,12 @@ fun SettingsIcon(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (selected) 30f else 0f,
-        animationSpec = MotionTokens.DefaultSpatial,
+        animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "settingsRotation"
     )
     val fillAlpha by animateFloatAsState(
         targetValue = if (selected) 0.22f else 0f,
-        animationSpec = MotionTokens.FastEffects,
+        animationSpec = MotionTokens.fastEffectsSpec(),
         label = "settingsFill"
     )
     val gearPath = remember { Path() }

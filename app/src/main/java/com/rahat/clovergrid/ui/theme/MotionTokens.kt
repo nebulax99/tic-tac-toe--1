@@ -236,7 +236,7 @@ fun Modifier.expressivePress(
         animationSpec = if (reducedMotion) {
             tween(durationMillis = 60)
         } else {
-            MotionTokens.FastSpatial
+            MotionTokens.fastSpatialSpec()
         },
         label = "expressivePressScale",
     )
