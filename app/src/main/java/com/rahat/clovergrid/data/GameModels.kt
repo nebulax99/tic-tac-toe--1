@@ -285,7 +285,8 @@ data class MatchSummary(
     val timestampMs: Long,
     val moves: List<MoveRecord>,
     val playerXName: String,
-    val playerOName: String
+    val playerOName: String,
+    val winningLine: List<Int> = emptyList()
 )
 
 /**

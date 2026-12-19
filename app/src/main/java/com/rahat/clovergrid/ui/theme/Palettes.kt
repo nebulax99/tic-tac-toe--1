@@ -391,14 +391,13 @@ object CloverPalettes {
         id = "sunflower",
         nameEn = "Sunflower",
         nameBn = "সূর্যমুখী",
-        primary = Color(0xFFCA8A04,
-        darkTextOverride = Color(0xFF1F1600)
-    ),
+        primary = Color(0xFFCA8A04),
         heroEnd = Color(0xFFFEF08A),
         surface = Color(0xFFFEFCE8),
         highlight = Color(0xFFE0F2FE),
         nav = Color(0xFFFDF4C8),
         playerO = Color(0xFF3949AB),
+        darkTextOverride = Color(0xFF1F1600),
     )
 
     /** 9. Olive Sage — botanical olive leaf with sunlit sage-lime and crimson O marks. */

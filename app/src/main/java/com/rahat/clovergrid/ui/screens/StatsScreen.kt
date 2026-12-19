@@ -637,7 +637,7 @@ private fun AchievementBadgeCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = if (isBengali && def.titleBn.isNotBlank()) def.titleBn else def.title,
+                text = if (isBengali && def.titleBn.isNotBlank()) def.titleBn else def.titleEn,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
