@@ -12,8 +12,10 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -90,7 +92,7 @@ class FeedbackManager(context: Context? = null) {
     @Volatile
     var soundVolume: Float = 0.72f
         set(value) {
-            field = value.coerceIn(0f, 1f)
+            field = if (value.isFinite()) value.coerceIn(0f, 1f) else 0.72f
         }
 
     @Volatile
@@ -100,7 +102,7 @@ class FeedbackManager(context: Context? = null) {
     @Volatile
     var hapticsIntensity: Float = 0.75f
         set(value) {
-            field = value.coerceIn(0f, 1f)
+            field = if (value.isFinite()) value.coerceIn(0f, 1f) else 0.75f
         }
 
     @Volatile
@@ -108,12 +110,20 @@ class FeedbackManager(context: Context? = null) {
 
     private val appContext: Context? = context?.applicationContext
     private val pcmCache = ConcurrentHashMap<SoundEffect, ShortArray>()
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "CloverGrid-Audio").apply {
-            isDaemon = true
-            priority = Thread.NORM_PRIORITY + 1
-        }
-    }
+    private val executor: ExecutorService = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        LinkedBlockingQueue<Runnable>(4),
+        { runnable ->
+            Thread(runnable, "CloverGrid-Audio").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY + 1
+            }
+        },
+        ThreadPoolExecutor.DiscardOldestPolicy(),
+    )
 
     private val vibrator: Vibrator? by lazy { resolveVibrator(appContext) }
 
@@ -127,7 +137,7 @@ class FeedbackManager(context: Context? = null) {
         val volumeSnapshot = soundVolume
         try {
             executor.execute {
-                if (released) return@execute
+                if (released || Thread.currentThread().isInterrupted) return@execute
                 try {
                     val samples = pcmCache.getOrPut(effect) { synthesize(effect) }
                     playPcm(samples, volumeSnapshot)
@@ -137,6 +147,8 @@ class FeedbackManager(context: Context? = null) {
             }
         } catch (_: RejectedExecutionException) {
             // Safely ignore sounds queued concurrently with release().
+        } catch (_: Throwable) {
+            // Never allow audio scheduling to crash the app.
         }
     }
 
@@ -158,7 +170,7 @@ class FeedbackManager(context: Context? = null) {
                 )
             }
         } catch (_: Throwable) {
-            // Never crash on devices lacking haptic actuators.
+            // Never crash on devices lacking haptic actuators or permission.
         }
     }
 
@@ -175,142 +187,184 @@ class FeedbackManager(context: Context? = null) {
     /** Releases the background audio thread and drops cached PCM buffers. */
     fun release() {
         released = true
-        pcmCache.clear()
-        executor.shutdownNow()
+        runCatching { pcmCache.clear() }
+        runCatching { executor.shutdownNow() }
     }
 
     private fun playPcm(samples: ShortArray, volume: Float) {
+        if (released || samples.isEmpty()) return
         val byteSize = samples.size * 2
         if (byteSize <= 0) return
 
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        val minBufferSize = try {
+            AudioTrack.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            )
+        } catch (_: Throwable) {
+            return
+        }
+        if (minBufferSize <= 0) return
+        val bufferSize = maxOf(byteSize, minBufferSize)
 
-        val format = AudioFormat.Builder()
-            .setSampleRate(SAMPLE_RATE)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .build()
-
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
-            .setAudioFormat(format)
-            .setBufferSizeInBytes(byteSize)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
-
+        var track: AudioTrack? = null
         try {
-            track.write(samples, 0, samples.size)
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            val format = AudioFormat.Builder()
+                .setSampleRate(SAMPLE_RATE)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+
+            track = AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSize)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+
+            if (track.state != AudioTrack.STATE_INITIALIZED) return
+
+            val written = track.write(samples, 0, samples.size)
+            if (written <= 0) return
+
             track.setVolume(volume.coerceIn(0f, 1f))
             track.play()
-            val durationMs = ((samples.size.toDouble() / SAMPLE_RATE) * 1000.0).toLong()
-            Thread.sleep(durationMs + 45L)
+
+            val durationMs = ((samples.size.toDouble() / SAMPLE_RATE) * 1000.0)
+                .toLong()
+                .coerceIn(0L, 900L)
+            val waitUntil = System.currentTimeMillis() + durationMs + 30L
+            while (!released && !Thread.currentThread().isInterrupted) {
+                val remaining = waitUntil - System.currentTimeMillis()
+                if (remaining <= 0L) break
+                try {
+                    Thread.sleep(remaining.coerceAtMost(40L))
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+        } catch (_: Throwable) {
+            // Gracefully ignore AudioTrack failures on budget devices/emulators.
         } finally {
-            runCatching { track.stop() }
-            runCatching { track.release() }
+            track?.let {
+                runCatching { it.stop() }
+                runCatching { it.release() }
+            }
         }
     }
 
     private fun tryVibrateWaveform(pattern: HapticPattern): Boolean {
-        val vib = vibrator ?: return false
-        if (!vib.hasVibrator()) return false
+        return runCatching {
+            val vib = vibrator ?: return@runCatching false
+            if (!vib.hasVibrator()) return@runCatching false
 
-        val intensity = hapticsIntensity.coerceIn(0f, 1f)
-        val hasAmplitude = vib.hasAmplitudeControl()
+            val intensity = hapticsIntensity.coerceIn(0f, 1f)
+            val hasAmplitude = runCatching { vib.hasAmplitudeControl() }.getOrDefault(false)
 
-        val effect = when (pattern) {
-            HapticPattern.CELL_PLACE_X ->
-                createOneShot(18L, scaleAmplitude(145, intensity), hasAmplitude)
-            HapticPattern.CELL_PLACE_O ->
-                createOneShot(22L, scaleAmplitude(120, intensity), hasAmplitude)
-            HapticPattern.BUTTON_TAP ->
-                createOneShot(12L, scaleAmplitude(95, intensity), hasAmplitude)
-            HapticPattern.TOGGLE ->
-                createOneShot(14L, scaleAmplitude(115, intensity), hasAmplitude)
-            HapticPattern.UNDO ->
-                createWaveform(
-                    timings = longArrayOf(0, 14, 24, 10),
-                    amplitudes = intArrayOf(
-                        0,
-                        scaleAmplitude(120, intensity),
-                        0,
-                        scaleAmplitude(65, intensity),
-                    ),
-                    hasAmplitude = hasAmplitude,
-                )
-            HapticPattern.INVALID ->
-                createWaveform(
-                    timings = longArrayOf(0, 26, 32, 26),
-                    amplitudes = intArrayOf(
-                        0,
-                        scaleAmplitude(170, intensity),
-                        0,
-                        scaleAmplitude(120, intensity),
-                    ),
-                    hasAmplitude = hasAmplitude,
-                )
-            HapticPattern.DRAW ->
-                createWaveform(
-                    timings = longArrayOf(0, 24, 65, 28),
-                    amplitudes = intArrayOf(
-                        0,
-                        scaleAmplitude(110, intensity),
-                        0,
-                        scaleAmplitude(110, intensity),
-                    ),
-                    hasAmplitude = hasAmplitude,
-                )
-            HapticPattern.LOSE ->
-                createWaveform(
-                    timings = longArrayOf(0, 35, 55, 55),
-                    amplitudes = intArrayOf(
-                        0,
-                        scaleAmplitude(130, intensity),
-                        0,
-                        scaleAmplitude(85, intensity),
-                    ),
-                    hasAmplitude = hasAmplitude,
-                )
-            HapticPattern.WIN ->
-                createWaveform(
-                    timings = longArrayOf(0, 24, 42, 26, 40, 48),
-                    amplitudes = intArrayOf(
-                        0,
-                        scaleAmplitude(140, intensity),
-                        0,
-                        scaleAmplitude(185, intensity),
-                        0,
-                        scaleAmplitude(235, intensity),
-                    ),
-                    hasAmplitude = hasAmplitude,
-                )
-        }
+            val effect = when (pattern) {
+                HapticPattern.CELL_PLACE_X ->
+                    createOneShot(18L, scaleAmplitude(145, intensity), hasAmplitude)
+                HapticPattern.CELL_PLACE_O ->
+                    createOneShot(22L, scaleAmplitude(120, intensity), hasAmplitude)
+                HapticPattern.BUTTON_TAP ->
+                    createOneShot(12L, scaleAmplitude(95, intensity), hasAmplitude)
+                HapticPattern.TOGGLE ->
+                    createOneShot(14L, scaleAmplitude(115, intensity), hasAmplitude)
+                HapticPattern.UNDO ->
+                    createWaveform(
+                        timings = longArrayOf(0, 14, 24, 10),
+                        amplitudes = intArrayOf(
+                            0,
+                            scaleAmplitude(120, intensity),
+                            0,
+                            scaleAmplitude(65, intensity),
+                        ),
+                        hasAmplitude = hasAmplitude,
+                    )
+                HapticPattern.INVALID ->
+                    createWaveform(
+                        timings = longArrayOf(0, 26, 32, 26),
+                        amplitudes = intArrayOf(
+                            0,
+                            scaleAmplitude(170, intensity),
+                            0,
+                            scaleAmplitude(120, intensity),
+                        ),
+                        hasAmplitude = hasAmplitude,
+                    )
+                HapticPattern.DRAW ->
+                    createWaveform(
+                        timings = longArrayOf(0, 24, 65, 28),
+                        amplitudes = intArrayOf(
+                            0,
+                            scaleAmplitude(110, intensity),
+                            0,
+                            scaleAmplitude(110, intensity),
+                        ),
+                        hasAmplitude = hasAmplitude,
+                    )
+                HapticPattern.LOSE ->
+                    createWaveform(
+                        timings = longArrayOf(0, 35, 55, 55),
+                        amplitudes = intArrayOf(
+                            0,
+                            scaleAmplitude(130, intensity),
+                            0,
+                            scaleAmplitude(85, intensity),
+                        ),
+                        hasAmplitude = hasAmplitude,
+                    )
+                HapticPattern.WIN ->
+                    createWaveform(
+                        timings = longArrayOf(0, 24, 42, 26, 40, 48),
+                        amplitudes = intArrayOf(
+                            0,
+                            scaleAmplitude(140, intensity),
+                            0,
+                            scaleAmplitude(185, intensity),
+                            0,
+                            scaleAmplitude(235, intensity),
+                        ),
+                        hasAmplitude = hasAmplitude,
+                    )
+            } ?: return@runCatching false
 
-        vib.vibrate(effect)
-        return true
+            vib.vibrate(effect)
+            true
+        }.getOrDefault(false)
     }
 
     private fun createOneShot(
         durationMs: Long,
         amplitude: Int,
         hasAmplitude: Boolean,
-    ): VibrationEffect = if (hasAmplitude) {
-        VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 255))
-    } else {
-        VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
-    }
+    ): VibrationEffect? = runCatching {
+        val safeDuration = durationMs.coerceAtLeast(1L)
+        if (hasAmplitude) {
+            VibrationEffect.createOneShot(safeDuration, amplitude.coerceIn(1, 255))
+        } else {
+            VibrationEffect.createOneShot(safeDuration, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+    }.getOrNull()
 
     private fun createWaveform(
         timings: LongArray,
         amplitudes: IntArray,
         hasAmplitude: Boolean,
-    ): VibrationEffect = if (hasAmplitude) {
-        VibrationEffect.createWaveform(timings, amplitudes, -1)
-    } else {
-        VibrationEffect.createWaveform(timings, -1)
-    }
+    ): VibrationEffect? = runCatching {
+        if (hasAmplitude && timings.size == amplitudes.size) {
+            VibrationEffect.createWaveform(timings, amplitudes, -1)
+        } else {
+            VibrationEffect.createWaveform(timings, -1)
+        }
+    }.getOrNull()
 
     private fun scaleAmplitude(base: Int, intensity: Float): Int =
         (base * intensity).toInt().coerceIn(1, 255)
@@ -342,13 +396,15 @@ class FeedbackManager(context: Context? = null) {
 
     private fun resolveVibrator(context: Context?): Vibrator? {
         if (context == null) return null
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        }.getOrNull()
     }
 
     // -------------------------------------------------------------------------

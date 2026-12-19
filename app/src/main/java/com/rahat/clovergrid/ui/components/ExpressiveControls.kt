@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rahat.clovergrid.data.AppTab
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
@@ -93,8 +94,8 @@ fun <T> ConnectedButtonGroup(
     onOptionSelected: (T) -> Unit,
     labelProvider: (T) -> String,
     modifier: Modifier = Modifier,
-    containerColor: Color = LocalExpressivePalette.current.surfaceHigh,
-    selectedPillColor: Color = LocalExpressivePalette.current.surfaceLowest,
+    containerColor: Color = LocalExpressivePalette.current.resolvedSurfaceHigh(LocalCloverDarkTheme.current),
+    selectedPillColor: Color = LocalExpressivePalette.current.resolvedSurfaceLowest(LocalCloverDarkTheme.current),
     selectedTextColor: Color = MaterialTheme.colorScheme.primary,
     unselectedTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     height: Dp = 46.dp,
@@ -103,19 +104,24 @@ fun <T> ConnectedButtonGroup(
     if (options.isEmpty()) return
 
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val haptics = LocalHapticFeedback.current
     val selectedIndex = options.indexOf(selectedOption).coerceAtLeast(0)
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(height.coerceAtLeast(0.dp))
             .clip(CircleShape)
             .background(containerColor)
-            .border(1.dp, palette.outlineHairline.copy(alpha = 0.55f), CircleShape)
-            .padding(innerPadding)
+            .border(
+                1.dp,
+                palette.resolvedOutlineHairline(isDark).copy(alpha = if (isDark) 0.50f else 0.55f),
+                CircleShape
+            )
+            .padding(innerPadding.coerceAtLeast(0.dp))
     ) {
-        val segmentWidth = maxWidth / options.size.toFloat()
+        val segmentWidth = (maxWidth / options.size.toFloat()).coerceAtLeast(0.dp)
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex.toFloat(),
             animationSpec = MotionTokens.defaultSpatialSpec(),
@@ -129,10 +135,10 @@ fun <T> ConnectedButtonGroup(
                 .width(segmentWidth)
                 .fillMaxHeight()
                 .shadow(
-                    elevation = 2.dp,
+                    elevation = if (isDark) 1.dp else 2.dp,
                     shape = CircleShape,
-                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.14f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.18f)
                 )
                 .clip(CircleShape)
                 .background(selectedPillColor)
@@ -206,19 +212,23 @@ fun ExpressiveFloatingToolbar(
     soundEnabled: Boolean = true
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val haptics = LocalHapticFeedback.current
 
     Surface(
         modifier = modifier
             .shadow(
-                elevation = 10.dp,
+                elevation = if (isDark) 8.dp else 10.dp,
                 shape = CircleShape,
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.14f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.22f)
             ),
         shape = CircleShape,
-        color = palette.surfaceLowest.copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, palette.outlineHairline.copy(alpha = 0.7f))
+        color = palette.resolvedSurfaceLowest(isDark).copy(alpha = 0.96f),
+        border = BorderStroke(
+            1.dp,
+            palette.resolvedOutlineHairline(isDark).copy(alpha = if (isDark) 0.55f else 0.7f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -291,14 +301,15 @@ fun ExpressiveFloatingToolbar(
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
             ) {
                 Text(
                     text = primaryCtaLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -311,7 +322,6 @@ private fun ToolbarIconButton(
     enabled: Boolean = true,
     content: @Composable (tint: Color) -> Unit
 ) {
-    val palette = LocalExpressivePalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
 
@@ -360,6 +370,7 @@ fun ExpressivePillNavBar(
     }
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -372,14 +383,17 @@ fun ExpressivePillNavBar(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 14.dp,
+                elevation = if (isDark) 10.dp else 14.dp,
                 shape = CircleShape,
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.20f else 0.16f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.24f)
             ),
         shape = CircleShape,
-        color = palette.navContainer.copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, palette.outlineHairline.copy(alpha = 0.65f))
+        color = palette.resolvedNavContainer(isDark).copy(alpha = 0.96f),
+        border = BorderStroke(
+            1.dp,
+            palette.resolvedOutlineHairline(isDark).copy(alpha = if (isDark) 0.55f else 0.65f)
+        )
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -388,21 +402,30 @@ fun ExpressivePillNavBar(
                 .padding(5.dp)
                 .pointerInput(tabs.size, selectedIndex) {
                     val slotWidthPx = size.width / tabs.size.toFloat()
+                    if (slotWidthPx <= 0f || slotWidthPx.isNaN()) return@pointerInput
                     var currentDragX = 0f
 
                     detectHorizontalDragGestures(
                         onDragStart = { startOffset ->
                             isDragging = 1
                             currentDragX = startOffset.x
-                            val target = (currentDragX / slotWidthPx - 0.5f)
-                                .coerceIn(0f, (tabs.size - 1).toFloat())
+                            val raw = currentDragX / slotWidthPx - 0.5f
+                            val target = if (raw.isNaN()) {
+                                selectedIndex.toFloat()
+                            } else {
+                                raw.coerceIn(0f, (tabs.size - 1).toFloat())
+                            }
                             dragFraction = target
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             currentDragX += dragAmount
-                            val target = (currentDragX / slotWidthPx - 0.5f)
-                                .coerceIn(0f, (tabs.size - 1).toFloat())
+                            val raw = currentDragX / slotWidthPx - 0.5f
+                            val target = if (raw.isNaN()) {
+                                dragFraction
+                            } else {
+                                raw.coerceIn(0f, (tabs.size - 1).toFloat())
+                            }
                             val prevRounded = dragFraction.roundToInt()
                             val nextRounded = target.roundToInt()
                             if (nextRounded != prevRounded) {
@@ -411,7 +434,8 @@ fun ExpressivePillNavBar(
                             dragFraction = target
                         },
                         onDragEnd = {
-                            val snapped = dragFraction.roundToInt().coerceIn(0, tabs.lastIndex)
+                            val safeFraction = if (dragFraction.isNaN()) selectedIndex.toFloat() else dragFraction
+                            val snapped = safeFraction.roundToInt().coerceIn(0, tabs.lastIndex)
                             isDragging = 0
                             if (snapped != selectedIndex) {
                                 onTabSelected(tabs[snapped])
@@ -424,14 +448,20 @@ fun ExpressivePillNavBar(
                     )
                 }
         ) {
-            val slotWidthDp = maxWidth / tabs.size.toFloat()
-            val targetPosition = if (isDragging == 1) dragFraction else selectedIndex.toFloat()
+            val slotWidthDp = (maxWidth / tabs.size.toFloat()).coerceAtLeast(0.dp)
+            val safeDragFraction = if (dragFraction.isNaN()) {
+                selectedIndex.toFloat()
+            } else {
+                dragFraction.coerceIn(0f, (tabs.size - 1).toFloat())
+            }
+            val targetPosition = if (isDragging == 1) safeDragFraction else selectedIndex.toFloat()
             val animatedPosition by animateFloatAsState(
                 targetValue = targetPosition,
                 animationSpec = MotionTokens.defaultSpatialSpec(),
                 label = "navPillPosition"
             )
-            val offsetX = with(density) { (slotWidthDp.toPx() * animatedPosition).toDp() }
+            val safeAnimatedPosition = if (animatedPosition.isNaN()) selectedIndex.toFloat() else animatedPosition
+            val offsetX = with(density) { (slotWidthDp.toPx() * safeAnimatedPosition).toDp() }
 
             // Spring-sliding active pill capsule
             Box(
@@ -440,15 +470,19 @@ fun ExpressivePillNavBar(
                     .width(slotWidthDp)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(palette.highlightContainer)
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape)
+                    .background(palette.resolvedHighlightContainer(isDark))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f),
+                        CircleShape
+                    )
             )
 
             // Foreground nav destinations
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { idx, tab ->
                     val isActive = if (isDragging == 1) {
-                        dragFraction.roundToInt() == idx
+                        safeDragFraction.roundToInt() == idx
                     } else {
                         tab == selectedTab
                     }
@@ -547,6 +581,7 @@ fun ConnectedListGroupItem(
     supportingText: String? = null
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -566,20 +601,20 @@ fun ConnectedListGroupItem(
     }
 
     val topCorner by animateDpAsState(
-        targetValue = targetTop,
+        targetValue = targetTop.coerceAtLeast(0.dp),
         animationSpec = MotionTokens.fastSpatialSpec(),
         label = "listItemTopCorner"
     )
     val bottomCorner by animateDpAsState(
-        targetValue = targetBottom,
+        targetValue = targetBottom.coerceAtLeast(0.dp),
         animationSpec = MotionTokens.fastSpatialSpec(),
         label = "listItemBottomCorner"
     )
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected -> palette.highlightContainer
-            isPressed -> palette.surfaceHigh
-            else -> palette.surfaceLow
+            selected -> palette.resolvedHighlightContainer(isDark)
+            isPressed -> palette.resolvedSurfaceHigh(isDark)
+            else -> palette.resolvedSurfaceLow(isDark)
         },
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "listItemBg"
@@ -591,11 +626,14 @@ fun ConnectedListGroupItem(
         2.dp
     }
 
+    // Spring overshoot below 0.dp throws IllegalArgumentException in RoundedCornerShape
+    val safeTopCorner = topCorner.coerceAtLeast(0.dp)
+    val safeBottomCorner = bottomCorner.coerceAtLeast(0.dp)
     val shape = RoundedCornerShape(
-        topStart = topCorner,
-        topEnd = topCorner,
-        bottomStart = bottomCorner,
-        bottomEnd = bottomCorner
+        topStart = safeTopCorner,
+        topEnd = safeTopCorner,
+        bottomStart = safeBottomCorner,
+        bottomEnd = safeBottomCorner
     )
 
     Row(
@@ -671,16 +709,19 @@ fun SplitSwatchMedallion(
     onClick: (() -> Unit)? = null
 ) {
     val palette = LocalExpressivePalette.current
-    val ringScale by animateFloatAsState(
+    val isDark = LocalCloverDarkTheme.current
+    val rawRingScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.72f,
         animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "swatchRingScale"
     )
-    val ringAlpha by animateFloatAsState(
+    val ringScale = rawRingScale.coerceAtLeast(0f)
+    val rawRingAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "swatchRingAlpha"
     )
+    val ringAlpha = rawRingAlpha.coerceIn(0f, 1f)
 
     val infinite = rememberInfiniteTransition(label = "swatchRingSpin")
     val spinDeg by infinite.animateFloat(
@@ -695,6 +736,7 @@ fun SplitSwatchMedallion(
 
     val scallopPath = remember { Path() }
     val interactionSource = remember { MutableInteractionSource() }
+    val dividerColor = palette.resolvedSurfaceLowest(isDark)
 
     Box(
         modifier = modifier
@@ -776,21 +818,21 @@ fun SplitSwatchMedallion(
 
             // Subtle inner hairline border for crisp separation on light/dark surfaces
             drawCircle(
-                color = palette.surfaceLowest.copy(alpha = 0.85f),
+                color = dividerColor.copy(alpha = 0.85f),
                 radius = swatchR,
                 center = Offset(cx, cy),
                 style = Stroke(width = s * 0.032f)
             )
             // Crisp center divider hairlines
             drawLine(
-                color = palette.surfaceLowest.copy(alpha = 0.7f),
+                color = dividerColor.copy(alpha = 0.7f),
                 start = Offset(cx, cy - swatchR),
                 end = Offset(cx, cy + swatchR),
                 strokeWidth = s * 0.025f,
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = palette.surfaceLowest.copy(alpha = 0.7f),
+                color = dividerColor.copy(alpha = 0.7f),
                 start = Offset(cx, cy),
                 end = Offset(cx + swatchR, cy),
                 strokeWidth = s * 0.025f,
@@ -915,8 +957,8 @@ fun ConnectedButtonGroup(
     selectedIndex: Int,
     onOptionSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = LocalExpressivePalette.current.surfaceHigh,
-    selectedPillColor: Color = LocalExpressivePalette.current.surfaceLowest,
+    containerColor: Color = LocalExpressivePalette.current.resolvedSurfaceHigh(LocalCloverDarkTheme.current),
+    selectedPillColor: Color = LocalExpressivePalette.current.resolvedSurfaceLowest(LocalCloverDarkTheme.current),
     selectedTextColor: Color = MaterialTheme.colorScheme.primary,
     unselectedTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     height: Dp = 44.dp,
@@ -946,17 +988,21 @@ fun ExpressiveFloatingToolbar(
     actions: @Composable RowScope.() -> Unit
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     Surface(
         modifier = modifier
             .shadow(
-                elevation = 10.dp,
+                elevation = if (isDark) 8.dp else 10.dp,
                 shape = CircleShape,
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.14f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.28f else 0.22f)
             ),
         shape = CircleShape,
-        color = palette.surfaceLowest.copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, palette.outlineHairline.copy(alpha = 0.7f))
+        color = palette.resolvedSurfaceLowest(isDark).copy(alpha = 0.96f),
+        border = BorderStroke(
+            1.dp,
+            palette.resolvedOutlineHairline(isDark).copy(alpha = if (isDark) 0.55f else 0.7f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1025,12 +1071,16 @@ fun ScallopedWinBadge(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val accentLuminance = 0.299f * accentColor.red + 0.587f * accentColor.green + 0.114f * accentColor.blue
+    val badgeIconTint = if (accentLuminance > 0.62f) Color(0xFF161C18) else Color.White
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        color = palette.surfaceLowest,
-        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.35f)),
-        tonalElevation = 4.dp
+        color = palette.resolvedSurfaceLowest(isDark),
+        border = BorderStroke(1.5.dp, accentColor.copy(alpha = if (isDark) 0.45f else 0.35f)),
+        tonalElevation = if (isDark) 6.dp else 4.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -1045,19 +1095,23 @@ fun ScallopedWinBadge(
             ) {
                 TrophyIcon(
                     modifier = Modifier.size(20.dp),
-                    tint = Color.White
+                    tint = badgeIconTint
                 )
             }
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = accentColor
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

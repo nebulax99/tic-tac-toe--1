@@ -35,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rahat.clovergrid.data.AppLanguage
 import com.rahat.clovergrid.data.BoardVariant
 import com.rahat.clovergrid.data.Difficulty
@@ -50,6 +52,7 @@ import com.rahat.clovergrid.ui.components.SoundOffIcon
 import com.rahat.clovergrid.ui.components.SoundOnIcon
 import com.rahat.clovergrid.ui.components.SparkleIcon
 import com.rahat.clovergrid.ui.components.TrashIcon
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import kotlin.math.roundToInt
 
@@ -71,6 +74,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val playerOColor = palette.resolvedPlayerOColor(isDark)
     val isBengali = settings.language == AppLanguage.BENGALI
 
     var showClearHistoryDialog by remember { mutableStateOf(false) }
@@ -94,7 +100,9 @@ fun SettingsScreen(
             } else {
                 "Audio, haptics, gameplay defaults & history"
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineHeight = if (isBengali) 20.sp else 16.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -109,11 +117,11 @@ fun SettingsScreen(
                 index = 0,
                 count = 4,
                 leadingContent = {
-                    SettingIconBubble(color = palette.primary) {
+                    SettingIconBubble(color = primaryColor) {
                         if (settings.soundEnabled) {
-                            SoundOnIcon(modifier = Modifier.size(18.dp), tint = palette.primary)
+                            SoundOnIcon(modifier = Modifier.size(18.dp), tint = primaryColor)
                         } else {
-                            SoundOffIcon(modifier = Modifier.size(18.dp), tint = palette.primary)
+                            SoundOffIcon(modifier = Modifier.size(18.dp), tint = primaryColor)
                         }
                     }
                 },
@@ -127,31 +135,23 @@ fun SettingsScreen(
                 },
             )
 
-            ConnectedListGroupItem(
+            ConnectedSliderRow(
                 index = 1,
                 count = 4,
                 title = if (isBengali) "ভলিউম" else "Sound Volume",
-                subtitle = "${(settings.soundVolume * 100f).roundToInt()}%",
-                trailingContent = {
-                    Slider(
-                        value = settings.soundVolume,
-                        onValueChange = { onSettingsChange(settings.copy(soundVolume = it)) },
-                        enabled = settings.soundEnabled,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.primary,
-                            activeTrackColor = palette.primary,
-                        ),
-                        modifier = Modifier.fillMaxWidth(0.54f),
-                    )
-                },
+                valueLabel = "${(settings.soundVolume * 100f).roundToInt()}%",
+                value = settings.soundVolume,
+                onValueChange = { onSettingsChange(settings.copy(soundVolume = it)) },
+                enabled = settings.soundEnabled,
+                accentColor = primaryColor,
             )
 
             ConnectedListGroupItem(
                 index = 2,
                 count = 4,
                 leadingContent = {
-                    SettingIconBubble(color = palette.playerOColor) {
-                        HapticsIcon(modifier = Modifier.size(18.dp), tint = palette.playerOColor)
+                    SettingIconBubble(color = playerOColor) {
+                        HapticsIcon(modifier = Modifier.size(18.dp), tint = playerOColor)
                     }
                 },
                 title = if (isBengali) "হ্যাপটিক ফিডব্যাক" else "Haptic Feedback",
@@ -164,23 +164,15 @@ fun SettingsScreen(
                 },
             )
 
-            ConnectedListGroupItem(
+            ConnectedSliderRow(
                 index = 3,
                 count = 4,
                 title = if (isBengali) "হ্যাপটিক তীব্রতা" else "Haptic Intensity",
-                subtitle = "${(settings.hapticsIntensity * 100f).roundToInt()}%",
-                trailingContent = {
-                    Slider(
-                        value = settings.hapticsIntensity,
-                        onValueChange = { onSettingsChange(settings.copy(hapticsIntensity = it)) },
-                        enabled = settings.hapticsEnabled,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.playerOColor,
-                            activeTrackColor = palette.playerOColor,
-                        ),
-                        modifier = Modifier.fillMaxWidth(0.54f),
-                    )
-                },
+                valueLabel = "${(settings.hapticsIntensity * 100f).roundToInt()}%",
+                value = settings.hapticsIntensity,
+                onValueChange = { onSettingsChange(settings.copy(hapticsIntensity = it)) },
+                enabled = settings.hapticsEnabled,
+                accentColor = playerOColor,
             )
         }
 
@@ -497,6 +489,70 @@ fun SettingsScreen(
                     Text(if (isBengali) "বাতিল" else "Cancel")
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun ConnectedSliderRow(
+    index: Int,
+    count: Int,
+    title: String,
+    valueLabel: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    enabled: Boolean,
+    accentColor: androidx.compose.ui.graphics.Color,
+) {
+    val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val outerRadius = 20.dp
+    val innerRadius = 4.dp
+    val topCorner = if (index <= 0) outerRadius else innerRadius
+    val bottomCorner = if (index >= count - 1) outerRadius else innerRadius
+    val shape = RoundedCornerShape(
+        topStart = topCorner,
+        topEnd = topCorner,
+        bottomStart = bottomCorner,
+        bottomEnd = bottomCorner,
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.resolvedSurfaceLow(isDark))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(0.9f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = accentColor,
+                activeTrackColor = accentColor,
+            ),
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rahat.clovergrid.data.AppLanguage
 import com.rahat.clovergrid.data.BoardStyle
 import com.rahat.clovergrid.data.PieceStyle
@@ -52,6 +53,7 @@ import com.rahat.clovergrid.ui.components.LanguageIcon
 import com.rahat.clovergrid.ui.components.SplitSwatchMedallion
 import com.rahat.clovergrid.ui.theme.ApprovedPalettes
 import com.rahat.clovergrid.ui.theme.ExpressivePalette
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
@@ -78,6 +80,10 @@ fun ThemesScreen(
     modifier: Modifier = Modifier,
 ) {
     val activePalette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val playerXColor = activePalette.resolvedPlayerXColor(isDark)
+    val playerOColor = activePalette.resolvedPlayerOColor(isDark)
     val isBengali = settings.language == AppLanguage.BENGALI
 
     // Local interactive mini-board state so users can play-test styles instantly
@@ -109,7 +115,9 @@ fun ThemesScreen(
             } else {
                 "Instantly customize palette, pieces, board & language"
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineHeight = if (isBengali) 20.sp else 16.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -130,26 +138,28 @@ fun ThemesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)) {
                         Text(
                             text = if (isBengali) "লাইভ প্রিভিউ" else "Live Preview",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "${activePalette.name} • ${pieceStyleLabel(settings.pieceStyle, isBengali)}",
+                            text = "${activePalette.displayName(isBengali)} • ${pieceStyleLabel(settings.pieceStyle, isBengali)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Surface(
-                        color = activePalette.primary.copy(alpha = 0.14f),
+                        color = primaryColor.copy(alpha = 0.14f),
                         shape = CircleShape,
                     ) {
                         Text(
                             text = if (isBengali) "ট্যাপ করুন" else "Interactive",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = activePalette.primary,
+                            color = primaryColor,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -168,8 +178,8 @@ fun ThemesScreen(
                         boardSize = 3,
                         boardStyle = settings.boardStyle,
                         pieceStyle = settings.pieceStyle,
-                        playerXColor = activePalette.playerXColor,
-                        playerOColor = activePalette.playerOColor,
+                        playerXColor = playerXColor,
+                        playerOColor = playerOColor,
                         winningLine = if (
                             previewBoard[0] == Player.X &&
                             previewBoard[4] == Player.X &&
@@ -179,7 +189,7 @@ fun ThemesScreen(
                         } else {
                             emptyList()
                         },
-                        winningLineColor = activePalette.playerXColor,
+                        winningLineColor = playerXColor,
                         winningLineProgress = 1f,
                         fadingCellIndex = null,
                         hintCellIndex = null,
@@ -281,8 +291,8 @@ fun ThemesScreen(
                         PieceStylePreviewCard(
                             style = style,
                             selected = style == settings.pieceStyle,
-                            xColor = activePalette.playerXColor,
-                            oColor = activePalette.playerOColor,
+                            xColor = playerXColor,
+                            oColor = playerOColor,
                             isBengali = isBengali,
                             onClick = { onPieceStyleChange(style) },
                             modifier = Modifier.weight(1f),
@@ -336,7 +346,7 @@ fun ThemesScreen(
         ) {
             LanguageIcon(
                 modifier = Modifier.size(20.dp),
-                tint = activePalette.primary,
+                tint = primaryColor,
             )
             SectionHeader(
                 title = if (isBengali) "ভাষা (Language)" else "Language (ভাষা)",
@@ -361,14 +371,16 @@ private fun PaletteSwatchCard(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val isDark = LocalCloverDarkTheme.current
+    val resolvedPrimary = palette.colorScheme(isDark).primary
     val borderColor by animateColorAsState(
-        targetValue = if (selected) palette.primary else Color.Transparent,
+        targetValue = if (selected) resolvedPrimary else Color.Transparent,
         animationSpec = MotionTokens.fastEffectsSpec(),
         label = "paletteBorder_${palette.id}",
     )
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            palette.primary.copy(alpha = 0.14f)
+            resolvedPrimary.copy(alpha = 0.14f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
@@ -390,8 +402,8 @@ private fun PaletteSwatchCard(
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             SplitSwatchMedallion(
-                primaryColor = palette.playerXColor,
-                secondaryColor = palette.playerOColor,
+                primaryColor = palette.resolvedPlayerXColor(isDark),
+                secondaryColor = palette.resolvedPlayerOColor(isDark),
                 modifier = Modifier.size(50.dp),
             )
             if (selected) {
@@ -404,7 +416,7 @@ private fun PaletteSwatchCard(
                 ) {
                     CheckCircleIcon(
                         modifier = Modifier.size(16.dp),
-                        tint = palette.primary,
+                        tint = resolvedPrimary,
                     )
                 }
             }

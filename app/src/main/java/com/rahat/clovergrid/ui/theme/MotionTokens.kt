@@ -232,7 +232,8 @@ fun Modifier.expressivePress(
         }
     }
 
-    val targetScale = if (enabled && isPressed) pressedScale else 1f
+    val safePressedScale = pressedScale.coerceIn(0.75f, 1.0f)
+    val targetScale = if (enabled && isPressed) safePressedScale else 1f
     val scale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = if (reducedMotion) {
@@ -279,6 +280,7 @@ fun Modifier.orbitingBorder(
         return@composed this
     }
 
+    val safeDuration = durationMillis.coerceAtLeast(100)
     val angle = if (reducedMotion) {
         0f
     } else {
@@ -287,7 +289,7 @@ fun Modifier.orbitingBorder(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = durationMillis, easing = LinearEasing),
+                animation = tween(durationMillis = safeDuration, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "orbitingBorderAngle",
@@ -297,14 +299,20 @@ fun Modifier.orbitingBorder(
 
     drawWithContent {
         drawContent()
+        if (size.minDimension <= 0f || !size.minDimension.isFinite()) return@drawWithContent
+
         val strokePx = strokeWidth.toPx()
+        if (strokePx <= 0f || !strokePx.isFinite()) return@drawWithContent
+
+        val rectWidth = (size.width - strokePx).coerceAtLeast(0f)
+        val rectHeight = (size.height - strokePx).coerceAtLeast(0f)
+        if (rectWidth <= 0f || rectHeight <= 0f) return@drawWithContent
+
         val halfStroke = strokePx / 2f
-        val radiusPx = (cornerRadius.toPx() - halfStroke).coerceAtLeast(0f)
+        val maxRadius = minOf(rectWidth, rectHeight) * 0.5f
+        val radiusPx = (cornerRadius.toPx() - halfStroke).coerceIn(0f, maxRadius)
         val rectTopLeft = Offset(halfStroke, halfStroke)
-        val rectSize = Size(
-            width = (size.width - strokePx).coerceAtLeast(0f),
-            height = (size.height - strokePx).coerceAtLeast(0f),
-        )
+        val rectSize = Size(width = rectWidth, height = rectHeight)
         val corner = CornerRadius(radiusPx, radiusPx)
 
         // Resting subtle track ring.

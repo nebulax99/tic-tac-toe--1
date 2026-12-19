@@ -26,6 +26,7 @@ import com.rahat.clovergrid.data.buildStatsKey
 import com.rahat.clovergrid.engine.AchievementsEngine
 import com.rahat.clovergrid.engine.AiEngine
 import com.rahat.clovergrid.engine.GameEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,38 +56,66 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var bannerJob: Job? = null
 
     private fun createInitialState(): GameUiState {
-        val settings = repository.loadSettings()
-        syncFeedbackSettings(settings)
-        val stats = repository.loadStats()
-        val history = repository.loadHistory()
-        val achievements = repository.loadAchievements().ifEmpty {
-            AchievementsEngine.createInitialProgress()
+        return try {
+            val settings = repository.loadSettings()
+            runCatching { syncFeedbackSettings(settings) }
+            val stats = repository.loadStats()
+            val history = repository.loadHistory()
+            val achievements = repository.loadAchievements().ifEmpty {
+                AchievementsEngine.createInitialProgress()
+            }
+            val variant = settings.defaultVariant
+            GameUiState(
+                board = GameEngine.createEmptyBoard(variant),
+                activePlayer = Player.X,
+                fadingXIndex = null,
+                fadingOIndex = null,
+                winResult = null,
+                moves = emptyList(),
+                redoStack = emptyList(),
+                hintIndex = null,
+                isAiThinking = false,
+                mode = settings.defaultMode,
+                difficulty = settings.defaultDifficulty,
+                variant = variant,
+                sessionWinsX = 0,
+                sessionWinsO = 0,
+                sessionDraws = 0,
+                matchStartTimeMs = System.currentTimeMillis(),
+                settings = settings,
+                statsByKey = stats,
+                history = history,
+                achievements = achievements,
+                newlyUnlockedAchievement = null,
+                selectedTab = AppTab.PLAY
+            )
+        } catch (_: Throwable) {
+            val defaultSettings = UserSettings()
+            GameUiState(
+                board = GameEngine.createEmptyBoard(defaultSettings.defaultVariant),
+                activePlayer = Player.X,
+                fadingXIndex = null,
+                fadingOIndex = null,
+                winResult = null,
+                moves = emptyList(),
+                redoStack = emptyList(),
+                hintIndex = null,
+                isAiThinking = false,
+                mode = defaultSettings.defaultMode,
+                difficulty = defaultSettings.defaultDifficulty,
+                variant = defaultSettings.defaultVariant,
+                sessionWinsX = 0,
+                sessionWinsO = 0,
+                sessionDraws = 0,
+                matchStartTimeMs = System.currentTimeMillis(),
+                settings = defaultSettings,
+                statsByKey = emptyMap(),
+                history = emptyList(),
+                achievements = runCatching { AchievementsEngine.createInitialProgress() }.getOrDefault(emptyList()),
+                newlyUnlockedAchievement = null,
+                selectedTab = AppTab.PLAY
+            )
         }
-        val variant = settings.defaultVariant
-        return GameUiState(
-            board = GameEngine.createEmptyBoard(variant),
-            activePlayer = Player.X,
-            fadingXIndex = null,
-            fadingOIndex = null,
-            winResult = null,
-            moves = emptyList(),
-            redoStack = emptyList(),
-            hintIndex = null,
-            isAiThinking = false,
-            mode = settings.defaultMode,
-            difficulty = settings.defaultDifficulty,
-            variant = variant,
-            sessionWinsX = 0,
-            sessionWinsO = 0,
-            sessionDraws = 0,
-            matchStartTimeMs = System.currentTimeMillis(),
-            settings = settings,
-            statsByKey = stats,
-            history = history,
-            achievements = achievements,
-            newlyUnlockedAchievement = null,
-            selectedTab = AppTab.PLAY
-        )
     }
 
     private fun syncFeedbackSettings(settings: UserSettings) {
@@ -108,11 +137,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         aiJob?.cancel()
         xQueue = emptyList()
         oQueue = emptyList()
+        val updatedSettings = _uiState.value.settings.copy(defaultMode = mode)
         _uiState.update { state ->
-            val updatedSettings = state.settings.copy(defaultMode = mode)
-            repository.saveSettings(updatedSettings)
             resetBoardState(state.copy(mode = mode, settings = updatedSettings))
         }
+        repository.saveSettings(updatedSettings)
     }
 
     fun setDifficulty(difficulty: Difficulty, view: View? = null) {
@@ -121,11 +150,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         aiJob?.cancel()
         xQueue = emptyList()
         oQueue = emptyList()
+        val updatedSettings = _uiState.value.settings.copy(defaultDifficulty = difficulty)
         _uiState.update { state ->
-            val updatedSettings = state.settings.copy(defaultDifficulty = difficulty)
-            repository.saveSettings(updatedSettings)
             resetBoardState(state.copy(difficulty = difficulty, settings = updatedSettings))
         }
+        repository.saveSettings(updatedSettings)
     }
 
     fun setVariant(variant: BoardVariant, view: View? = null) {
@@ -134,11 +163,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         aiJob?.cancel()
         xQueue = emptyList()
         oQueue = emptyList()
+        val updatedSettings = _uiState.value.settings.copy(defaultVariant = variant)
         _uiState.update { state ->
-            val updatedSettings = state.settings.copy(defaultVariant = variant)
-            repository.saveSettings(updatedSettings)
             resetBoardState(state.copy(variant = variant, settings = updatedSettings))
         }
+        repository.saveSettings(updatedSettings)
     }
 
     fun resetCurrentBoard(view: View? = null) {
@@ -191,14 +220,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (state.mode == GameMode.VS_AI && state.activePlayer == Player.O) return
 
-        performMove(index, view)
-        maybeScheduleAiMove()
+        try {
+            performMove(index, view)
+            maybeScheduleAiMove()
+        } catch (_: IllegalArgumentException) {
+            feedbackManager.playFeedback(SoundEffect.INVALID_THUD, HapticPattern.INVALID, view)
+        } catch (_: Throwable) {
+            _uiState.update { it.copy(isAiThinking = false) }
+        }
     }
 
     private fun performMove(index: Int, view: View?) {
         val current = _uiState.value
         if (current.winResult != null) return
         val mover = current.activePlayer
+        if (mover != Player.X && mover != Player.O) return
+        if (!GameEngine.isValidMove(current.board, current.variant, index)) return
 
         val app = GameEngine.applyMove(
             board = current.board,
@@ -341,23 +378,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         aiJob?.cancel()
         aiJob = viewModelScope.launch {
             _uiState.update { it.copy(isAiThinking = true) }
-            delay(360L)
-            val snap = _uiState.value
-            val xq = xQueue
-            val oq = oQueue
-            val chosen = withContext(Dispatchers.Default) {
-                AiEngine.chooseMove(
-                    board = snap.board,
-                    variant = snap.variant,
-                    aiPlayer = Player.O,
-                    difficulty = snap.difficulty,
-                    xQueue = xq,
-                    oQueue = oq
-                )
-            }
-            if (chosen != null && _uiState.value.winResult == null && _uiState.value.activePlayer == Player.O) {
-                performMove(chosen, view = null)
-            } else {
+            try {
+                delay(360L)
+                val snap = _uiState.value
+                val xq = xQueue
+                val oq = oQueue
+                val chosen = withContext(Dispatchers.Default) {
+                    AiEngine.chooseMove(
+                        board = snap.board,
+                        variant = snap.variant,
+                        aiPlayer = Player.O,
+                        difficulty = snap.difficulty,
+                        xQueue = xq,
+                        oQueue = oq
+                    )
+                }
+                if (chosen != null && _uiState.value.winResult == null && _uiState.value.activePlayer == Player.O) {
+                    performMove(chosen, view = null)
+                } else {
+                    _uiState.update { it.copy(isAiThinking = false) }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
                 _uiState.update { it.copy(isAiThinking = false) }
             }
         }
@@ -422,19 +465,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val expectedVariant = state.variant
         hintJob?.cancel()
         hintJob = viewModelScope.launch {
-            val best = withContext(Dispatchers.Default) {
-                AiEngine.getBestMoveHint(
-                    board = state.board,
-                    variant = state.variant,
-                    player = state.activePlayer,
-                    xQueue = xq,
-                    oQueue = oq
-                )
-            }
-            _uiState.update { cur ->
-                if (cur.winResult == null && cur.moves.size == expectedMoves && cur.variant == expectedVariant) {
-                    cur.copy(hintIndex = best)
-                } else cur
+            try {
+                val best = withContext(Dispatchers.Default) {
+                    AiEngine.getBestMoveHint(
+                        board = state.board,
+                        variant = state.variant,
+                        player = state.activePlayer,
+                        xQueue = xq,
+                        oQueue = oq
+                    )
+                }
+                _uiState.update { cur ->
+                    if (cur.winResult == null && cur.moves.size == expectedMoves && cur.variant == expectedVariant) {
+                        cur.copy(hintIndex = best)
+                    } else cur
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Ignore hint calculation failures safely.
             }
         }
     }
@@ -537,6 +586,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        aiJob?.cancel()
+        hintJob?.cancel()
+        bannerJob?.cancel()
         feedbackManager.release()
     }
 }

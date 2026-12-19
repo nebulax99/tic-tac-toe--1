@@ -97,10 +97,15 @@ fun CloverGridTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val activity = view.context.findActivity()
-            if (activity != null) {
-                val controller = WindowCompat.getInsetsController(activity.window, view)
-                controller.isAppearanceLightStatusBars = !darkTheme
-                controller.isAppearanceLightNavigationBars = !darkTheme
+            val window = activity?.window
+            if (window != null) {
+                try {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !darkTheme
+                    controller.isAppearanceLightNavigationBars = !darkTheme
+                } catch (_: Exception) {
+                    // Safely ignore on headless previews, detached windows, or legacy OEM quirks.
+                }
             }
         }
     }

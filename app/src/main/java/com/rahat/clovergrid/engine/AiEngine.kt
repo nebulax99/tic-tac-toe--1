@@ -20,7 +20,7 @@ object AiEngine {
 
     private const val WIN_SCORE = 100_000
     private const val LOSS_SCORE = -100_000
-    private const val DECAY_MAX_DEPTH = 6
+    private const val DECAY_MAX_DEPTH = 4
     private const val EXTENDED_4X4_DEPTH = 3
     private const val STRATEGY_5X5_DEPTH = 2
 
@@ -39,6 +39,7 @@ object AiEngine {
         oQueue: List<Int> = emptyList()
     ): Int? {
         if (aiPlayer == Player.NONE) return null
+        if (board.size < variant.cellCount) return null
         if (GameEngine.checkWinner(board, variant) != null) return null
 
         val available = GameEngine.getAvailableMoves(board)
@@ -80,7 +81,7 @@ object AiEngine {
         variant: BoardVariant,
         player: Player
     ): Int {
-        if (player == Player.NONE) return 0
+        if (player == Player.NONE || board.size < variant.cellCount) return 0
         val win = GameEngine.checkWinner(board, variant)
         if (win != null) {
             return when (win.winner) {
@@ -135,7 +136,7 @@ object AiEngine {
         } else {
             val sorted = available.sortedByDescending { cellPositionalWeight(it, variant.size) }
             val topPool = sorted.take(minOf(3, sorted.size))
-            topPool[random.nextInt(topPool.size)]
+            if (topPool.isEmpty()) available.first() else topPool[random.nextInt(topPool.size)]
         }
     }
 
@@ -157,6 +158,7 @@ object AiEngine {
         } else {
             val scored = scoreAllMoves(board, variant, aiPlayer, available, xQueue, oQueue)
                 .sortedByDescending { it.second }
+            if (scored.isEmpty()) return available.first()
             val pickIndex = if (scored.size >= 2) 1 else 0
             scored[pickIndex].first
         }
@@ -194,8 +196,10 @@ object AiEngine {
         }
 
         val scored = scoreAllMoves(board, variant, aiPlayer, available, xQueue, oQueue)
+        if (scored.isEmpty()) return available.first()
         val bestScore = scored.maxOf { it.second }
         val tiedBest = scored.filter { it.second == bestScore }.map { it.first }
+        if (tiedBest.isEmpty()) return available.first()
 
         return tiedBest[random.nextInt(tiedBest.size)]
     }
@@ -229,6 +233,7 @@ object AiEngine {
             }
 
             BoardVariant.DECAY_3X3 -> {
+                val rootKey = decayStateKey(board, aiPlayer, xQueue, oQueue)
                 orderedMoves.map { move ->
                     val next = GameEngine.applyMove(
                         board = board,
@@ -242,6 +247,7 @@ object AiEngine {
                     val score = if (next.winResult?.winner == aiPlayer) {
                         WIN_SCORE - 1
                     } else {
+                        val visited = HashSet<String>(16).apply { add(rootKey) }
                         minimaxDecay(
                             board = next.board,
                             currentPlayer = aiPlayer.other(),
@@ -251,7 +257,8 @@ object AiEngine {
                             depth = 1,
                             maxDepth = DECAY_MAX_DEPTH,
                             alpha = Int.MIN_VALUE + 1,
-                            beta = Int.MAX_VALUE - 1
+                            beta = Int.MAX_VALUE - 1,
+                            visited = visited
                         )
                     }
                     move to score
@@ -336,7 +343,8 @@ object AiEngine {
     }
 
     /**
-     * Decay-aware alpha-beta search simulating FIFO mark expiration at every ply.
+     * Decay-aware alpha-beta search simulating FIFO mark expiration at every ply,
+     * protected by a cycle-detection [visited] set and safe depth cap to prevent ANRs.
      */
     private fun minimaxDecay(
         board: List<Player>,
@@ -347,8 +355,10 @@ object AiEngine {
         depth: Int,
         maxDepth: Int,
         alpha: Int,
-        beta: Int
+        beta: Int,
+        visited: MutableSet<String> = HashSet()
     ): Int {
+        if (board.size < BoardVariant.DECAY_3X3.cellCount) return 0
         val win = GameEngine.checkWinner(board, BoardVariant.DECAY_3X3)
         if (win != null) {
             return when (win.winner) {
@@ -358,73 +368,100 @@ object AiEngine {
             }
         }
 
-        if (depth >= maxDepth) {
+        val effectiveMaxDepth = maxDepth.coerceAtMost(DECAY_MAX_DEPTH)
+        if (depth >= effectiveMaxDepth) {
             return evaluateDecayHeuristic(board, aiPlayer, xQueue, oQueue)
         }
 
-        val available = GameEngine.getAvailableMoves(board)
-        if (available.isEmpty()) return 0
-
-        var a = alpha
-        var b = beta
-
-        if (currentPlayer == aiPlayer) {
-            var best = Int.MIN_VALUE + 1
-            for (move in available) {
-                val applied = GameEngine.applyMove(
-                    board = board,
-                    variant = BoardVariant.DECAY_3X3,
-                    player = currentPlayer,
-                    index = move,
-                    timestampMs = 0L,
-                    xQueue = xQueue,
-                    oQueue = oQueue
-                )
-                val score = minimaxDecay(
-                    board = applied.board,
-                    currentPlayer = currentPlayer.other(),
-                    aiPlayer = aiPlayer,
-                    xQueue = applied.xQueue,
-                    oQueue = applied.oQueue,
-                    depth = depth + 1,
-                    maxDepth = maxDepth,
-                    alpha = a,
-                    beta = b
-                )
-                if (score > best) best = score
-                if (best > a) a = best
-                if (b <= a) break
-            }
-            return best
-        } else {
-            var best = Int.MAX_VALUE - 1
-            for (move in available) {
-                val applied = GameEngine.applyMove(
-                    board = board,
-                    variant = BoardVariant.DECAY_3X3,
-                    player = currentPlayer,
-                    index = move,
-                    timestampMs = 0L,
-                    xQueue = xQueue,
-                    oQueue = oQueue
-                )
-                val score = minimaxDecay(
-                    board = applied.board,
-                    currentPlayer = currentPlayer.other(),
-                    aiPlayer = aiPlayer,
-                    xQueue = applied.xQueue,
-                    oQueue = applied.oQueue,
-                    depth = depth + 1,
-                    maxDepth = maxDepth,
-                    alpha = a,
-                    beta = b
-                )
-                if (score < best) best = score
-                if (best < b) b = best
-                if (b <= a) break
-            }
-            return best
+        val stateKey = decayStateKey(board, currentPlayer, xQueue, oQueue)
+        if (!visited.add(stateKey)) {
+            return 0
         }
+
+        try {
+            val available = GameEngine.getAvailableMoves(board)
+            if (available.isEmpty()) return 0
+
+            var a = alpha
+            var b = beta
+
+            if (currentPlayer == aiPlayer) {
+                var best = Int.MIN_VALUE + 1
+                for (move in available) {
+                    val applied = GameEngine.applyMove(
+                        board = board,
+                        variant = BoardVariant.DECAY_3X3,
+                        player = currentPlayer,
+                        index = move,
+                        timestampMs = 0L,
+                        xQueue = xQueue,
+                        oQueue = oQueue
+                    )
+                    val score = minimaxDecay(
+                        board = applied.board,
+                        currentPlayer = currentPlayer.other(),
+                        aiPlayer = aiPlayer,
+                        xQueue = applied.xQueue,
+                        oQueue = applied.oQueue,
+                        depth = depth + 1,
+                        maxDepth = effectiveMaxDepth,
+                        alpha = a,
+                        beta = b,
+                        visited = visited
+                    )
+                    if (score > best) best = score
+                    if (best > a) a = best
+                    if (b <= a) break
+                }
+                return best
+            } else {
+                var best = Int.MAX_VALUE - 1
+                for (move in available) {
+                    val applied = GameEngine.applyMove(
+                        board = board,
+                        variant = BoardVariant.DECAY_3X3,
+                        player = currentPlayer,
+                        index = move,
+                        timestampMs = 0L,
+                        xQueue = xQueue,
+                        oQueue = oQueue
+                    )
+                    val score = minimaxDecay(
+                        board = applied.board,
+                        currentPlayer = currentPlayer.other(),
+                        aiPlayer = aiPlayer,
+                        xQueue = applied.xQueue,
+                        oQueue = applied.oQueue,
+                        depth = depth + 1,
+                        maxDepth = effectiveMaxDepth,
+                        alpha = a,
+                        beta = b,
+                        visited = visited
+                    )
+                    if (score < best) best = score
+                    if (best < b) b = best
+                    if (b <= a) break
+                }
+                return best
+            }
+        } finally {
+            visited.remove(stateKey)
+        }
+    }
+
+    private fun decayStateKey(
+        board: List<Player>,
+        currentPlayer: Player,
+        xQueue: List<Int>,
+        oQueue: List<Int>
+    ): String = buildString(32) {
+        append(currentPlayer.ordinal)
+        append('|')
+        for (cell in board) append(cell.ordinal)
+        append('|')
+        for (idx in xQueue) append(idx)
+        append('|')
+        for (idx in oQueue) append(idx)
     }
 
     /**
@@ -518,6 +555,7 @@ object AiEngine {
         xQueue: List<Int>,
         oQueue: List<Int>
     ): Int? {
+        if (player == Player.NONE || board.size < variant.cellCount) return null
         if (!variant.isDecayMode) {
             return GameEngine.findImmediateWins(board, variant, player).firstOrNull()
         }
@@ -548,6 +586,7 @@ object AiEngine {
         variant: BoardVariant,
         player: Player
     ): Int {
+        if (board.size < variant.cellCount) return 0
         val opponent = player.other()
         val lines = GameEngine.getWinningLines(variant)
         val winLen = variant.winLength
@@ -557,6 +596,7 @@ object AiEngine {
             var mine = 0
             var theirs = 0
             for (cell in line) {
+                if (cell !in board.indices) continue
                 when (board[cell]) {
                     player -> mine++
                     opponent -> theirs++
@@ -595,6 +635,7 @@ object AiEngine {
         xQueue: List<Int>,
         oQueue: List<Int>
     ): Int {
+        if (board.size < BoardVariant.DECAY_3X3.cellCount) return 0
         val expiringX = GameEngine.computeDecayNextToExpire(xQueue)
         val expiringO = GameEngine.computeDecayNextToExpire(oQueue)
         val myExpiring = if (player == Player.X) expiringX else expiringO
@@ -610,6 +651,7 @@ object AiEngine {
             var theirsFresh = 0
 
             for (cell in line) {
+                if (cell !in board.indices) continue
                 when (board[cell]) {
                     player -> {
                         mine++
@@ -655,12 +697,14 @@ object AiEngine {
      * Prefers central squares and corners over edge squares.
      */
     private fun cellPositionalWeight(index: Int, size: Int): Int {
-        val row = index / size
-        val col = index % size
-        val center = (size - 1) / 2.0
+        val safeSize = size.coerceAtLeast(1)
+        val safeIndex = index.coerceAtLeast(0)
+        val row = safeIndex / safeSize
+        val col = safeIndex % safeSize
+        val center = (safeSize - 1) / 2.0
         val dist = abs(row - center) + abs(col - center)
-        val centerScore = ((size - dist) * 6).toInt().coerceAtLeast(1)
-        val isCorner = (row == 0 || row == size - 1) && (col == 0 || col == size - 1)
+        val centerScore = ((safeSize - dist) * 6).toInt().coerceAtLeast(1)
+        val isCorner = (row == 0 || row == safeSize - 1) && (col == 0 || col == safeSize - 1)
         return centerScore + if (isCorner) 5 else 0
     }
 
@@ -689,15 +733,18 @@ object AiEngine {
     }
 
     private fun hasAdjacentPiece(board: List<Player>, index: Int, size: Int): Boolean {
-        val row = index / size
-        val col = index % size
+        val safeSize = size.coerceAtLeast(1)
+        val safeIndex = index.coerceAtLeast(0)
+        val row = safeIndex / safeSize
+        val col = safeIndex % safeSize
         for (dr in -1..1) {
             for (dc in -1..1) {
                 if (dr == 0 && dc == 0) continue
                 val nr = row + dr
                 val nc = col + dc
-                if (nr in 0 until size && nc in 0 until size) {
-                    if (board[nr * size + nc] != Player.NONE) return true
+                if (nr in 0 until safeSize && nc in 0 until safeSize) {
+                    val idx = nr * safeSize + nc
+                    if (idx in board.indices && board[idx] != Player.NONE) return true
                 }
             }
         }

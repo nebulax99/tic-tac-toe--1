@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rahat.clovergrid.data.AchievementDef
 import com.rahat.clovergrid.data.AchievementProgress
 import com.rahat.clovergrid.data.AppLanguage
@@ -58,6 +59,7 @@ import com.rahat.clovergrid.ui.components.ReplayIcon
 import com.rahat.clovergrid.ui.components.ScallopedBurstShape
 import com.rahat.clovergrid.ui.components.SparkleIcon
 import com.rahat.clovergrid.ui.components.TrophyIcon
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
@@ -88,6 +90,10 @@ fun StatsScreen(
 ) {
     val isBengali = language == AppLanguage.BENGALI
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val playerXColor = palette.resolvedPlayerXColor(isDark)
+    val playerOColor = palette.resolvedPlayerOColor(isDark)
 
     val totalWins = modeStats.sumOf { it.wins }
     val totalLosses = modeStats.sumOf { it.losses }
@@ -114,7 +120,9 @@ fun StatsScreen(
             } else {
                 "Your performance, achievements & match history"
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineHeight = if (isBengali) 20.sp else 16.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -128,19 +136,19 @@ fun StatsScreen(
             StatsKpiTile(
                 title = if (isBengali) "মোট জয়" else "Total Wins",
                 value = totalWins.toString(),
-                accentColor = palette.playerXColor,
+                accentColor = playerXColor,
                 modifier = Modifier.weight(1f),
             )
             StatsKpiTile(
                 title = if (isBengali) "জয়ের হার" else "Win Rate",
                 value = "${(winRate * 100f).roundToInt()}%",
-                accentColor = palette.playerOColor,
+                accentColor = playerOColor,
                 modifier = Modifier.weight(1f),
             )
             StatsKpiTile(
                 title = if (isBengali) "সেরা ধারা" else "Best Streak",
                 value = bestStreak.toString(),
-                accentColor = palette.accentColor,
+                accentColor = primaryColor,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -164,7 +172,7 @@ fun StatsScreen(
                 ) {
                     WinRateArcGauge(
                         winRate = winRate,
-                        winColor = palette.playerXColor,
+                        winColor = playerXColor,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         isBengali = isBengali,
                         modifier = Modifier.size(104.dp),
@@ -192,7 +200,7 @@ fun StatsScreen(
                         OutcomeLegendRow(
                             label = if (isBengali) "জয়" else "Wins",
                             count = totalWins,
-                            color = palette.playerXColor,
+                            color = playerXColor,
                         )
                         OutcomeLegendRow(
                             label = if (isBengali) "ড্র" else "Draws",
@@ -202,7 +210,7 @@ fun StatsScreen(
                         OutcomeLegendRow(
                             label = if (isBengali) "পরাজয়" else "Losses",
                             count = totalLosses,
-                            color = palette.playerOColor,
+                            color = playerOColor,
                         )
                     }
                 }
@@ -212,9 +220,9 @@ fun StatsScreen(
                     wins = totalWins,
                     draws = totalDraws,
                     losses = totalLosses,
-                    winColor = palette.playerXColor,
+                    winColor = playerXColor,
                     drawColor = MaterialTheme.colorScheme.tertiary,
-                    lossColor = palette.playerOColor,
+                    lossColor = playerOColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(14.dp),
@@ -439,11 +447,12 @@ private fun WinRateArcGauge(
 ) {
     var target by remember(winRate) { mutableFloatStateOf(0f) }
     LaunchedEffect(winRate) { target = winRate.coerceIn(0f, 1f) }
-    val animatedRate by animateFloatAsState(
+    val rawAnimatedRate by animateFloatAsState(
         targetValue = target,
         animationSpec = MotionTokens.slowSpatialSpec(),
         label = "winRateArc",
     )
+    val animatedRate = rawAnimatedRate.coerceIn(0f, 1f)
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -577,7 +586,7 @@ private fun AchievementBadgeCard(
     isBengali: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalExpressivePalette.current
+    val primaryColor = MaterialTheme.colorScheme.primary
     val unlocked = progress.unlocked
     val fraction = if (def.targetProgress > 0) {
         (progress.current.toFloat() / def.targetProgress.toFloat()).coerceIn(0f, 1f)
@@ -585,9 +594,9 @@ private fun AchievementBadgeCard(
         if (unlocked) 1f else 0f
     }
 
-    val badgeColor = if (unlocked) palette.primary else MaterialTheme.colorScheme.outlineVariant
+    val badgeColor = if (unlocked) primaryColor else MaterialTheme.colorScheme.outlineVariant
     val containerColor = if (unlocked) {
-        palette.primary.copy(alpha = 0.11f)
+        primaryColor.copy(alpha = 0.11f)
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
@@ -598,7 +607,7 @@ private fun AchievementBadgeCard(
             .background(containerColor)
             .border(
                 width = 1.dp,
-                color = if (unlocked) palette.primary.copy(alpha = 0.35f) else Color.Transparent,
+                color = if (unlocked) primaryColor.copy(alpha = 0.35f) else Color.Transparent,
                 shape = RoundedCornerShape(20.dp),
             )
             .padding(12.dp),
@@ -631,21 +640,26 @@ private fun AchievementBadgeCard(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
-                color = if (unlocked) palette.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (unlocked) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = if (isBengali && def.titleBn.isNotBlank()) def.titleBn else def.titleEn,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = if (isBengali) 22.sp else 18.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = if (isBengali && def.descBn.isNotBlank()) def.descBn else def.descEn,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    lineHeight = if (isBengali) 18.sp else 15.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -654,7 +668,7 @@ private fun AchievementBadgeCard(
 
         LinearProgressIndicator(
             progress = { fraction },
-            color = if (unlocked) palette.primary else MaterialTheme.colorScheme.secondary,
+            color = if (unlocked) primaryColor else MaterialTheme.colorScheme.secondary,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier
                 .fillMaxWidth()
@@ -673,9 +687,10 @@ private fun MatchHistoryRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val outcomeColor = when (match.winner) {
-        Player.X -> palette.playerXColor
-        Player.O -> palette.playerOColor
+        Player.X -> palette.resolvedPlayerXColor(isDark)
+        Player.O -> palette.resolvedPlayerOColor(isDark)
         Player.NONE -> MaterialTheme.colorScheme.tertiary
     }
     val outcomeText = when (match.winner) {
@@ -690,9 +705,8 @@ private fun MatchHistoryRow(
     ConnectedListGroupItem(
         index = index,
         count = count,
-        modifier = Modifier
-            .expressivePress()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.expressivePress(),
         leadingContent = {
             Box(
                 modifier = Modifier

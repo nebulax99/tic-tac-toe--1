@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 /**
  * Immutable palette definition for Clover Grid's Material 3 Expressive v3.0 theme engine.
@@ -130,9 +131,28 @@ data class ExpressivePalette(
         if (darkTheme) lerp(heroGradientEnd, Color(0xFF141917), 0.52f) else heroGradientEnd
 }
 
+/** Computes WCAG 2.1 contrast ratio between two opaque colors. */
+private fun contrastRatio(foreground: Color, background: Color): Float {
+    val l1 = foreground.luminance()
+    val l2 = background.luminance()
+    val lighter = maxOf(l1, l2)
+    val darker = minOf(l1, l2)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+/** Darkens [color] incrementally toward black until it clears [minContrast] on [background]. */
+private fun ensureDarkContrast(color: Color, background: Color, minContrast: Float): Color {
+    var candidate = color
+    repeat(24) {
+        if (contrastRatio(candidate, background) >= minContrast) return candidate
+        candidate = lerp(candidate, Color.Black, 0.08f)
+    }
+    return candidate
+}
+
 /**
  * Helper builder that constructs a cohesive sunlit Light + deep tinted Dark [ExpressivePalette]
- * from the 6 approved M3 Expressive v3.0 seed colors.
+ * from the 11 approved M3 Expressive v3.0 seed colors.
  */
 private fun buildPalette(
     id: String,
@@ -147,29 +167,46 @@ private fun buildPalette(
     darkTextOverride: Color? = null,
 ): ExpressivePalette {
     val white = Color(0xFFFFFFFF)
-    val ink = Color(0xFF161C18)
-    val inkMuted = Color(0xFF4A544E)
+    val ink = Color(0xFF141A16)
+    val inkMuted = Color(0xFF46514A)
     val onPrimaryLight = darkTextOverride ?: white
 
-    // Tonal light surface ladder derived cleanly from the pastel canvas (zero muddy brown tints).
+    // Luminous light surface ladder: pure #FFFFFF cards lifted cleanly off soft pastel canvas
+    // with zero muddy brown/coffee tints.
     val surfaceLowest = white
-    val surfaceLow = lerp(surface, white, 0.45f)
+    val surfaceLow = lerp(surface, white, 0.50f)
     val surfaceHigh = lerp(surface, nav, 0.58f)
     val surfaceHighest = lerp(nav, primary, 0.10f)
 
-    val primaryContainerLight = lerp(primary, white, 0.80f)
-    val onPrimaryContainerLight = lerp(primary, Color.Black, 0.42f)
+    val primaryContainerLight = lerp(primary, white, 0.84f)
+    val onPrimaryContainerLight = ensureDarkContrast(
+        color = lerp(primary, Color.Black, 0.44f),
+        background = primaryContainerLight,
+        minContrast = 6.0f,
+    )
 
-    val secondaryLight = lerp(primary, heroEnd, 0.38f).let { lerp(it, Color(0xFF202A24), 0.18f) }
-    val secondaryContainerLight = lerp(heroEnd, white, 0.52f)
-    val onSecondaryContainerLight = lerp(secondaryLight, Color.Black, 0.42f)
+    val secondaryLight = ensureDarkContrast(
+        color = lerp(lerp(primary, heroEnd, 0.34f), Color(0xFF1A241E), 0.28f),
+        background = white,
+        minContrast = 4.7f,
+    )
+    val secondaryContainerLight = lerp(heroEnd, white, 0.60f)
+    val onSecondaryContainerLight = ensureDarkContrast(
+        color = lerp(secondaryLight, Color.Black, 0.40f),
+        background = secondaryContainerLight,
+        minContrast = 6.0f,
+    )
 
     val tertiaryLight = playerO
-    val tertiaryContainerLight = lerp(playerO, white, 0.82f)
-    val onTertiaryContainerLight = lerp(playerO, Color.Black, 0.42f)
+    val tertiaryContainerLight = lerp(playerO, white, 0.84f)
+    val onTertiaryContainerLight = ensureDarkContrast(
+        color = lerp(playerO, Color.Black, 0.44f),
+        background = tertiaryContainerLight,
+        minContrast = 6.0f,
+    )
 
-    val outlineLight = lerp(primary, Color(0xFF6B756E), 0.65f)
-    val outlineVariantLight = lerp(nav, ink, 0.13f)
+    val outlineLight = lerp(primary, Color(0xFF66716A), 0.65f)
+    val outlineVariantLight = lerp(nav, ink, 0.12f)
 
     val lightScheme = lightColorScheme(
         primary = primary,
@@ -201,37 +238,37 @@ private fun buildPalette(
         onError = white,
         errorContainer = Color(0xFFF9DEDC),
         onErrorContainer = Color(0xFF410E0B),
-        inverseSurface = Color(0xFF2A312C),
-        inverseOnSurface = Color(0xFFF0F4F0),
+        inverseSurface = Color(0xFF28302B),
+        inverseOnSurface = Color(0xFFF1F5F2),
         inversePrimary = lerp(primary, white, 0.42f),
         scrim = Color(0xFF000000),
     )
 
-    // Crisp, hue-tinted dark mode palette (no muddy browns, rich contrast).
-    val darkBase = lerp(Color(0xFF0F1311), primary, 0.05f)
-    val darkLowest = lerp(Color(0xFF0A0D0B), primary, 0.04f)
-    val darkLow = lerp(Color(0xFF161B18), primary, 0.06f)
-    val darkMid = lerp(Color(0xFF1C221F), primary, 0.08f)
-    val darkHigh = lerp(Color(0xFF252C28), primary, 0.09f)
-    val darkHighest = lerp(Color(0xFF2F3833), primary, 0.11f)
+    // Crisp, hue-tinted dark mode palette (zero muddy browns, WCAG AA+ contrast on every role).
+    val darkBase = lerp(Color(0xFF0E1210), primary, 0.05f)
+    val darkLowest = lerp(Color(0xFF090C0A), primary, 0.04f)
+    val darkLow = lerp(Color(0xFF151A17), primary, 0.06f)
+    val darkMid = lerp(Color(0xFF1B211E), primary, 0.08f)
+    val darkHigh = lerp(Color(0xFF242B27), primary, 0.09f)
+    val darkHighest = lerp(Color(0xFF2E3732), primary, 0.11f)
 
-    val primaryDark = lerp(primary, white, 0.38f)
-    val onPrimaryDark = lerp(primary, Color.Black, 0.62f)
+    val primaryDark = lerp(primary, white, 0.42f)
+    val onPrimaryDark = lerp(primary, Color.Black, 0.72f)
     val primaryContainerDark = lerp(primary, darkBase, 0.56f)
-    val onPrimaryContainerDark = lerp(primary, white, 0.80f)
+    val onPrimaryContainerDark = lerp(primary, white, 0.82f)
 
-    val secondaryDark = lerp(heroEnd, white, 0.25f)
-    val onSecondaryDark = lerp(heroEnd, Color.Black, 0.72f)
+    val secondaryDark = lerp(heroEnd, white, 0.28f)
+    val onSecondaryDark = lerp(heroEnd, Color.Black, 0.80f)
     val secondaryContainerDark = lerp(heroEnd, darkBase, 0.68f)
-    val onSecondaryContainerDark = lerp(heroEnd, white, 0.78f)
+    val onSecondaryContainerDark = lerp(heroEnd, white, 0.80f)
 
-    val tertiaryDark = lerp(playerO, white, 0.38f)
-    val onTertiaryDark = lerp(playerO, Color.Black, 0.62f)
+    val tertiaryDark = lerp(playerO, white, 0.42f)
+    val onTertiaryDark = lerp(playerO, Color.Black, 0.72f)
     val tertiaryContainerDark = lerp(playerO, darkBase, 0.58f)
-    val onTertiaryContainerDark = lerp(playerO, white, 0.80f)
+    val onTertiaryContainerDark = lerp(playerO, white, 0.82f)
 
-    val onDark = Color(0xFFE6ECE8)
-    val onDarkMuted = Color(0xFFB5C0B9)
+    val onDark = Color(0xFFE7EDE9)
+    val onDarkMuted = Color(0xFFB4BFB8)
 
     val darkScheme = darkColorScheme(
         primary = primaryDark,
@@ -300,12 +337,12 @@ object CloverPalettes {
         id = "matcha",
         nameEn = "Matcha",
         nameBn = "মাচা",
-        primary = Color(0xFF2E8B22),
-        heroEnd = Color(0xFFDCE060),
-        surface = Color(0xFFF5F8F3),
-        highlight = Color(0xFFFBF1B3),
-        nav = Color(0xFFE3EFE0),
-        playerO = Color(0xFF00838F),
+        primary = Color(0xFF267D1B),
+        heroEnd = Color(0xFFD8E15C),
+        surface = Color(0xFFF4F9F2),
+        highlight = Color(0xFFFBF2AE),
+        nav = Color(0xFFE1EFE0),
+        playerO = Color(0xFF007882),
     )
 
     /** 2. Solar Amber — energetic tangerine orange with golden sunbeam and teal O marks. */
@@ -313,12 +350,12 @@ object CloverPalettes {
         id = "solar_amber",
         nameEn = "Solar Amber",
         nameBn = "সোলার",
-        primary = Color(0xFFD64D00),
+        primary = Color(0xFFC44500),
         heroEnd = Color(0xFFFBC02D),
         surface = Color(0xFFFFF7EE),
         highlight = Color(0xFFFFE8A3),
-        nav = Color(0xFFF8E6CF),
-        playerO = Color(0xFF0F766E),
+        nav = Color(0xFFF8E5CE),
+        playerO = Color(0xFF0D6E66),
     )
 
     /** 3. Rose — vibrant berry rose paired with sunlit marigold and indigo O marks. */
@@ -326,12 +363,12 @@ object CloverPalettes {
         id = "rose",
         nameEn = "Rose",
         nameBn = "গোলাপ",
-        primary = Color(0xFFD81B60),
+        primary = Color(0xFFC9185B),
         heroEnd = Color(0xFFFFD54F),
         surface = Color(0xFFFFF5F8),
         highlight = Color(0xFFFFF0B8),
-        nav = Color(0xFFF9E1EA),
-        playerO = Color(0xFF3949AB),
+        nav = Color(0xFFF9E0EA),
+        playerO = Color(0xFF3544A2),
     )
 
     /** 4. Coral — warm coral red blended with apricot glow and turquoise O marks. */
@@ -339,12 +376,12 @@ object CloverPalettes {
         id = "coral",
         nameEn = "Coral",
         nameBn = "কোরাল",
-        primary = Color(0xFFD94A38),
+        primary = Color(0xFFC93E2D),
         heroEnd = Color(0xFFF7C278),
         surface = Color(0xFFFFF6F4),
-        highlight = Color(0xFFEDE2FF),
-        nav = Color(0xFFF7E3DE),
-        playerO = Color(0xFF00838F),
+        highlight = Color(0xFFECE1FF),
+        nav = Color(0xFFF8E1DC),
+        playerO = Color(0xFF007882),
     )
 
     /** 5. Turquoise — crisp coastal turquoise fading to mint foam with coral O marks. */
@@ -352,12 +389,12 @@ object CloverPalettes {
         id = "turquoise",
         nameEn = "Turquoise",
         nameBn = "ফিরোজা",
-        primary = Color(0xFF00838F),
-        heroEnd = Color(0xFFA7F3D0),
-        surface = Color(0xFFF1FAFB),
-        highlight = Color(0xFFFFF3C4),
-        nav = Color(0xFFDCF1F4),
-        playerO = Color(0xFFD94A38),
+        primary = Color(0xFF007882),
+        heroEnd = Color(0xFF9CF0CA),
+        surface = Color(0xFFF0FAFB),
+        highlight = Color(0xFFFFF2BF),
+        nav = Color(0xFFDAF0F3),
+        playerO = Color(0xFFC93E2D),
     )
 
     /** 6. Royal Indigo — stately indigo with airy periwinkle mist and rose O marks. */
@@ -365,12 +402,12 @@ object CloverPalettes {
         id = "royal_indigo",
         nameEn = "Royal Indigo",
         nameBn = "নীলকণ্ঠ",
-        primary = Color(0xFF3949AB),
+        primary = Color(0xFF3544A2),
         heroEnd = Color(0xFF9FA8DA),
-        surface = Color(0xFFF4F5FC),
-        highlight = Color(0xFFFFE8B3),
-        nav = Color(0xFFE4E7F7),
-        playerO = Color(0xFFD81B60),
+        surface = Color(0xFFF3F5FC),
+        highlight = Color(0xFFFFE7AD),
+        nav = Color(0xFFE2E6F7),
+        playerO = Color(0xFFC9185B),
     )
 
     /** 7. Lavender — expressive royal plum with petal blush and deep teal O marks. */
@@ -378,12 +415,12 @@ object CloverPalettes {
         id = "lavender",
         nameEn = "Lavender",
         nameBn = "বেগুনি",
-        primary = Color(0xFF7B1FA2),
-        heroEnd = Color(0xFFF3B8D4),
-        surface = Color(0xFFFAF4FC),
-        highlight = Color(0xFFFDECC8),
-        nav = Color(0xFFF0E3F7),
-        playerO = Color(0xFF0F766E),
+        primary = Color(0xFF751B9C),
+        heroEnd = Color(0xFFF3B5D2),
+        surface = Color(0xFFFAF3FC),
+        highlight = Color(0xFFFDEBC4),
+        nav = Color(0xFFEFE1F7),
+        playerO = Color(0xFF0D6E66),
     )
 
     /** 8. Sunflower — bright golden ochre with lemon cream and royal indigo O marks. */
@@ -394,9 +431,9 @@ object CloverPalettes {
         primary = Color(0xFFCA8A04),
         heroEnd = Color(0xFFFEF08A),
         surface = Color(0xFFFEFCE8),
-        highlight = Color(0xFFE0F2FE),
-        nav = Color(0xFFFDF4C8),
-        playerO = Color(0xFF3949AB),
+        highlight = Color(0xFFDCF0FE),
+        nav = Color(0xFFFDF3C4),
+        playerO = Color(0xFF3544A2),
         darkTextOverride = Color(0xFF1F1600),
     )
 
@@ -405,12 +442,12 @@ object CloverPalettes {
         id = "olive_sage",
         nameEn = "Olive Sage",
         nameBn = "জলপাই",
-        primary = Color(0xFF5C6F17),
-        heroEnd = Color(0xFFDCE49A),
-        surface = Color(0xFFF8F9F2),
-        highlight = Color(0xFFFCE8D5),
-        nav = Color(0xFFEBF0DC),
-        playerO = Color(0xFFC62828),
+        primary = Color(0xFF546613),
+        heroEnd = Color(0xFFDAE394),
+        surface = Color(0xFFF7F9F1),
+        highlight = Color(0xFFFBE7D2),
+        nav = Color(0xFFE9EFDA),
+        playerO = Color(0xFFBE2424),
     )
 
     /** 10. Crimson Peach — cherry crimson melting into soft peach and deep teal O marks. */
@@ -418,12 +455,12 @@ object CloverPalettes {
         id = "crimson_peach",
         nameEn = "Crimson Peach",
         nameBn = "চেরি",
-        primary = Color(0xFFC62828),
-        heroEnd = Color(0xFFFFAB91),
-        surface = Color(0xFFFFF5F5),
-        highlight = Color(0xFFFFF0C2),
-        nav = Color(0xFFFAE1E1),
-        playerO = Color(0xFF0F766E),
+        primary = Color(0xFFBE2424),
+        heroEnd = Color(0xFFFFA88C),
+        surface = Color(0xFFFFF4F4),
+        highlight = Color(0xFFFFF0BF),
+        nav = Color(0xFFFADEDE),
+        playerO = Color(0xFF0D6E66),
     )
 
     /** 11. Deep Teal — peacock teal brightening to seafoam aqua with coral O marks. */
@@ -431,12 +468,12 @@ object CloverPalettes {
         id = "deep_teal",
         nameEn = "Deep Teal",
         nameBn = "ময়ূর",
-        primary = Color(0xFF0F766E),
-        heroEnd = Color(0xFF99F6E4),
-        surface = Color(0xFFF1FAF9),
-        highlight = Color(0xFFFEF0C3),
-        nav = Color(0xFFDCF1EE),
-        playerO = Color(0xFFD94A38),
+        primary = Color(0xFF0D6E66),
+        heroEnd = Color(0xFF90F2DF),
+        surface = Color(0xFFF0FAF8),
+        highlight = Color(0xFFFEF0BF),
+        nav = Color(0xFFD9F0EC),
+        playerO = Color(0xFFC93E2D),
     )
 
     /** Ordered list of all 11 approved palettes for theme pickers. */

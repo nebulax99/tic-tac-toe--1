@@ -51,6 +51,7 @@ import com.rahat.clovergrid.ui.components.ChevronRightIcon
 import com.rahat.clovergrid.ui.components.CloseIcon
 import com.rahat.clovergrid.ui.components.ReplayIcon
 import com.rahat.clovergrid.ui.components.ResetIcon
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import kotlinx.coroutines.delay
@@ -75,8 +76,12 @@ fun ReplaySheet(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val isBengali = language == AppLanguage.BENGALI
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val playerXColor = palette.resolvedPlayerXColor(isDark)
+    val playerOColor = palette.resolvedPlayerOColor(isDark)
 
     val totalMoves = match.moves.size
     val boardSize = match.variant.boardSize
@@ -121,11 +126,12 @@ fun ReplaySheet(
     }
 
     val showWinLine = currentStep >= totalMoves && match.winningLine.isNotEmpty()
-    val winLineProgress by animateFloatAsState(
+    val rawWinLineProgress by animateFloatAsState(
         targetValue = if (showWinLine) 1f else 0f,
         animationSpec = MotionTokens.defaultSpatialSpec(),
         label = "replayWinLine",
     )
+    val winLineProgress = rawWinLineProgress.coerceIn(0f, 1f)
 
     val activeMove = if (currentStep in 1..totalMoves) match.moves[currentStep - 1] else null
     val winnerLabel = when (match.winner) {
@@ -134,8 +140,8 @@ fun ReplaySheet(
         Player.NONE -> if (isBengali) "ড্র রাউন্ড" else "Draw Round"
     }
     val winnerColor = when (match.winner) {
-        Player.X -> palette.playerXColor
-        Player.O -> palette.playerOColor
+        Player.X -> playerXColor
+        Player.O -> playerOColor
         Player.NONE -> MaterialTheme.colorScheme.tertiary
     }
 
@@ -210,8 +216,8 @@ fun ReplaySheet(
                     boardSize = boardSize,
                     boardStyle = boardStyle,
                     pieceStyle = pieceStyle,
-                    playerXColor = palette.playerXColor,
-                    playerOColor = palette.playerOColor,
+                    playerXColor = playerXColor,
+                    playerOColor = playerOColor,
                     winningLine = if (showWinLine) match.winningLine else emptyList(),
                     winningLineColor = winnerColor,
                     winningLineProgress = winLineProgress,
@@ -262,11 +268,12 @@ fun ReplaySheet(
                     isPlaying = false
                     currentStep = value.roundToInt().coerceIn(0, totalMoves)
                 },
+                enabled = totalMoves > 0,
                 valueRange = 0f..totalMoves.coerceAtLeast(1).toFloat(),
                 steps = (totalMoves - 1).coerceAtLeast(0),
                 colors = SliderDefaults.colors(
-                    thumbColor = palette.primary,
-                    activeTrackColor = palette.primary,
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -319,10 +326,11 @@ fun ReplaySheet(
                             isPlaying = true
                         }
                     },
+                    enabled = totalMoves > 0,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                     modifier = Modifier
                         .height(48.dp)
@@ -330,13 +338,13 @@ fun ReplaySheet(
                 ) {
                     if (isPlaying) {
                         PauseBarsIcon(
-                            color = palette.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(16.dp),
                         )
                     } else {
                         ReplayIcon(
                             modifier = Modifier.size(16.dp),
-                            tint = palette.onPrimary,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))

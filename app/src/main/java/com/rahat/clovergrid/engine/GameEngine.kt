@@ -85,8 +85,11 @@ object GameEngine {
     /**
      * Converts a flat row-major cell [index] into a [CellCoord] for a square board of [size].
      */
-    fun indexToCoord(index: Int, size: Int): CellCoord =
-        CellCoord(row = index / size, col = index % size)
+    fun indexToCoord(index: Int, size: Int): CellCoord {
+        val safeSize = size.coerceAtLeast(1)
+        val safeIndex = index.coerceAtLeast(0)
+        return CellCoord(row = safeIndex / safeSize, col = safeIndex % safeSize)
+    }
 
     /**
      * Converts a [row], [col] pair into a flat row-major cell index for a square board of [size].
@@ -161,8 +164,8 @@ object GameEngine {
      * Checks whether [index] is a legal placement on [board] for [variant].
      */
     fun isValidMove(board: List<Player>, variant: BoardVariant, index: Int): Boolean {
+        if (board.size < variant.cellCount) return false
         if (index !in 0 until variant.cellCount) return false
-        if (index >= board.size) return false
         return board[index] == Player.NONE
     }
 
@@ -170,17 +173,22 @@ object GameEngine {
      * Evaluates whether [board] has reached a terminal state (win or draw) under [variant] rules.
      *
      * Note: [BoardVariant.DECAY_3X3] never terminates in a draw because older marks expire.
-     * Returns `null` if the game is still in progress.
+     * Returns `null` if the game is still in progress or if [board] is smaller than [variant].
      */
     fun checkWinner(board: List<Player>, variant: BoardVariant): WinResult? {
+        if (board.size < variant.cellCount) return null
+
         val lines = getWinningLines(variant)
         for (line in lines) {
-            val first = board[line[0]]
+            val firstIdx = line[0]
+            if (firstIdx !in board.indices) continue
+            val first = board[firstIdx]
             if (first == Player.NONE) continue
 
             var allMatch = true
             for (i in 1 until line.size) {
-                if (board[line[i]] != first) {
+                val cellIdx = line[i]
+                if (cellIdx !in board.indices || board[cellIdx] != first) {
                     allMatch = false
                     break
                 }
@@ -245,7 +253,8 @@ object GameEngine {
     /**
      * Applies [player]'s move at [index] immutably, enforcing Decay mode eviction when active.
      *
-     * @throws IllegalArgumentException if [player] is [Player.NONE] or [index] is invalid/occupied.
+     * Safely returns a no-op [MoveApplication] if [player] is [Player.NONE] or [index] is
+     * invalid/occupied so callers can never crash with [IllegalArgumentException].
      */
     fun applyMove(
         board: List<Player>,
@@ -256,11 +265,26 @@ object GameEngine {
         xQueue: List<Int> = emptyList(),
         oQueue: List<Int> = emptyList()
     ): MoveApplication {
-        require(player == Player.X || player == Player.O) {
-            "Active move player must be X or O, got $player"
-        }
-        require(isValidMove(board, variant, index)) {
-            "Invalid move index $index for variant ${variant.name}"
+        if ((player != Player.X && player != Player.O) || !isValidMove(board, variant, index)) {
+            val coord = indexToCoord(index, variant.size)
+            val fallbackRecord = MoveRecord(
+                player = player,
+                index = index,
+                row = coord.row,
+                col = coord.col,
+                timestampMs = timestampMs,
+                fadedIndex = null
+            )
+            return MoveApplication(
+                board = board,
+                nextPlayer = player,
+                moveRecord = fallbackRecord,
+                xQueue = xQueue,
+                oQueue = oQueue,
+                fadingXIndex = if (variant.isDecayMode) computeDecayNextToExpire(xQueue) else null,
+                fadingOIndex = if (variant.isDecayMode) computeDecayNextToExpire(oQueue) else null,
+                winResult = checkWinner(board, variant)
+            )
         }
 
         val nextBoard = board.toMutableList()
@@ -391,7 +415,7 @@ object GameEngine {
         variant: BoardVariant,
         player: Player
     ): List<Int> {
-        if (player == Player.NONE) return emptyList()
+        if (player == Player.NONE || board.size < variant.cellCount) return emptyList()
         val wins = LinkedHashSet<Int>()
         val lines = getWinningLines(variant)
         val needed = variant.winLength - 1
@@ -402,6 +426,10 @@ object GameEngine {
             var blocked = false
 
             for (cell in line) {
+                if (cell !in board.indices) {
+                    blocked = true
+                    break
+                }
                 when (board[cell]) {
                     player -> playerCount++
                     Player.NONE -> {
@@ -435,7 +463,7 @@ object GameEngine {
         variant: BoardVariant,
         player: Player
     ): List<Int> {
-        if (player == Player.NONE) return emptyList()
+        if (player == Player.NONE || board.size < variant.cellCount) return emptyList()
         val available = getAvailableMoves(board)
         if (available.size < 2) return emptyList()
 
@@ -443,6 +471,7 @@ object GameEngine {
         val scratch = board.toMutableList()
 
         for (move in available) {
+            if (move !in scratch.indices) continue
             scratch[move] = player
             val threats = findImmediateWins(scratch, variant, player)
             if (threats.size >= 2) {
@@ -461,7 +490,7 @@ object GameEngine {
         variant: BoardVariant,
         player: Player
     ): Int {
-        if (player == Player.NONE) return 0
+        if (player == Player.NONE || board.size < variant.cellCount) return 0
         var maxCount = 0
         val opponent = player.other()
         val lines = getWinningLines(variant)
@@ -470,6 +499,10 @@ object GameEngine {
             var count = 0
             var blocked = false
             for (cell in line) {
+                if (cell !in board.indices) {
+                    blocked = true
+                    break
+                }
                 when (board[cell]) {
                     player -> count++
                     opponent -> {
@@ -514,7 +547,9 @@ object GameEngine {
         )
 
         for ((idx, move) in moves.withIndex()) {
-            if (!isValidMove(currentBoard, variant, move.index)) {
+            if ((move.player != Player.X && move.player != Player.O) ||
+                !isValidMove(currentBoard, variant, move.index)
+            ) {
                 break
             }
             val applied = applyMove(

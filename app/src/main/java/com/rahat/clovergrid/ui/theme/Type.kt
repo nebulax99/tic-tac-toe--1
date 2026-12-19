@@ -42,8 +42,10 @@ private const val TABULAR_NUMBERS = "tnum"
 /**
  * Material 3 Expressive baseline 15-style [Typography] scale for Clover Grid.
  *
- * Paired with [EmphasizedTextStyles], this delivers the full 30-style M3 Expressive hierarchy
- * while maintaining generous Bengali-safe vertical metrics (`1.35x` headings, `1.6x` body).
+ * Tuned to a balanced Major Second–inspired vertical rhythm and paired with
+ * [EmphasizedTextStyles], this delivers the full 30-style M3 Expressive hierarchy
+ * while maintaining generous Bengali-safe vertical metrics (`1.35x` headings, `1.6x` body)
+ * so matras/kars (কার) and conjunct descenders (ফলা) never clip.
  */
 val CloverTypography: Typography = Typography(
     displayLarge = cloverTextStyle(

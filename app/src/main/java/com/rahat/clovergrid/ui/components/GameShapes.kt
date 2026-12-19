@@ -55,6 +55,9 @@ internal fun buildScallopedPath(
     target: Path = Path()
 ): Path {
     target.reset()
+    if (outerRadius <= 0f || !outerRadius.isFinite() || !cx.isFinite() || !cy.isFinite()) {
+        return target
+    }
     val safeLobes = lobes.coerceAtLeast(3)
     val clampedDepth = depth.coerceIn(0.02f, 0.42f)
     val sampleCount = safeLobes * 8
@@ -104,6 +107,9 @@ class ScallopedBurstShape(
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
+        if (size.width <= 0f || size.height <= 0f || !size.width.isFinite() || !size.height.isFinite()) {
+            return Outline.Rectangle(Rect.Zero)
+        }
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
         val radius = min(size.width, size.height) * 0.5f
@@ -160,35 +166,59 @@ fun GamePieceCanvas(
 
     val clampedProgress = progress.coerceIn(0f, 1f)
 
-    // Subtle infinite breathing animations only active when fading or winning
-    val infiniteTransition = rememberInfiniteTransition(label = "pieceStatePulse")
-    val winBreath by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "winBreath"
-    )
-    val winHaloAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "winHaloAlpha"
-    )
-    val fadePulse by infiniteTransition.animateFloat(
-        initialValue = 0.34f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 820, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "fadePulse"
-    )
+    // Gate infinite animations strictly behind winning/fading states so idle boards run effortlessly at 120Hz.
+    val winBreath: Float
+    val winHaloAlpha: Float
+    val fadePulse: Float
+    if (isWinning || isFading) {
+        val infiniteTransition = rememberInfiniteTransition(label = "pieceStatePulse")
+        winBreath = if (isWinning) {
+            val anim by infiniteTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.07f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "winBreath"
+            )
+            anim
+        } else {
+            1f
+        }
+        winHaloAlpha = if (isWinning) {
+            val anim by infiniteTransition.animateFloat(
+                initialValue = 0.22f,
+                targetValue = 0.45f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "winHaloAlpha"
+            )
+            anim
+        } else {
+            0f
+        }
+        fadePulse = if (isFading) {
+            val anim by infiniteTransition.animateFloat(
+                initialValue = 0.34f,
+                targetValue = 0.62f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 820, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "fadePulse"
+            )
+            anim
+        } else {
+            1f
+        }
+    } else {
+        winBreath = 1f
+        winHaloAlpha = 0f
+        fadePulse = 1f
+    }
 
     val effectiveAlpha = if (isFading) fadePulse else 1f
     val effectiveScale = if (isWinning) winBreath else 1f
@@ -200,7 +230,7 @@ fun GamePieceCanvas(
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val minDim = size.minDimension
-        if (minDim <= 0f) return@Canvas
+        if (minDim <= 0f || !minDim.isFinite()) return@Canvas
 
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
@@ -1060,12 +1090,15 @@ fun WinningLineOverlay(
     val clamped = progress.coerceIn(0f, 1f)
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        if (size.minDimension <= 0f || !size.minDimension.isFinite()) return@Canvas
+
         val firstIndex = winningLine.first()
         val lastIndex = winningLine.last()
 
         val cellW = size.width / boardSize.toFloat()
         val cellH = size.height / boardSize.toFloat()
         val minCell = min(cellW, cellH)
+        if (minCell <= 0f || !minCell.isFinite()) return@Canvas
 
         val startRow = firstIndex / boardSize
         val startCol = firstIndex % boardSize
@@ -1084,10 +1117,11 @@ fun WinningLineOverlay(
         // Extend ends slightly outward so the pill cap frames the outer pieces cleanly
         val dx = rawEnd.x - rawStart.x
         val dy = rawEnd.y - rawStart.y
-        val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val len = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (len <= 0.001f || !len.isFinite()) return@Canvas
         val ux = dx / len
         val uy = dy / len
-        val overhang = minCell * 0.14f
+        val overhang = minCell * 0.15f
 
         val start = Offset(rawStart.x - ux * overhang, rawStart.y - uy * overhang)
         val fullEnd = Offset(rawEnd.x + ux * overhang, rawEnd.y + uy * overhang)
@@ -1097,29 +1131,36 @@ fun WinningLineOverlay(
         )
 
         val baseWidth = minCell * 0.13f
+        if (baseWidth <= 0f) return@Canvas
 
-        // Layer 1: Wide soft ambient bloom
+        // Layer 1: Wide soft translucent ambient bloom
         drawLine(
-            color = color.copy(alpha = 0.20f),
+            color = color.copy(alpha = 0.18f),
             start = start,
             end = currentEnd,
-            strokeWidth = baseWidth * 3.1f,
+            strokeWidth = baseWidth * 3.4f,
             cap = StrokeCap.Round
         )
 
-        // Layer 2: Focused inner halo
+        // Layer 2: Focused luminous inner halo
         drawLine(
-            color = color.copy(alpha = 0.36f),
+            color = color.copy(alpha = 0.34f),
             start = start,
             end = currentEnd,
-            strokeWidth = baseWidth * 1.9f,
+            strokeWidth = baseWidth * 2.0f,
             cap = StrokeCap.Round
         )
 
-        // Layer 3: Crisp core ribbon with subtle luminous gradient
+        // Layer 3: Vibrant core pill ribbon with smooth sheen gradient
         drawLine(
             brush = Brush.linearGradient(
-                colors = listOf(color, color.copy(alpha = 0.92f), Color.White.copy(alpha = 0.90f), color),
+                colors = listOf(
+                    color,
+                    color.copy(alpha = 0.94f),
+                    Color.White.copy(alpha = 0.88f),
+                    color.copy(alpha = 0.94f),
+                    color
+                ),
                 start = start,
                 end = fullEnd
             ),
@@ -1129,21 +1170,38 @@ fun WinningLineOverlay(
             cap = StrokeCap.Round
         )
 
-        // Layer 4: Inner specular thread
+        // Layer 4: Crisp highlight sheen thread
         drawLine(
-            color = Color.White.copy(alpha = 0.58f),
+            color = Color.White.copy(alpha = 0.62f),
             start = start,
             end = currentEnd,
-            strokeWidth = baseWidth * 0.32f,
+            strokeWidth = baseWidth * 0.28f,
             cap = StrokeCap.Round
         )
 
-        // Layer 5: Bright traveling tip beacon while sweeping
-        if (clamped < 0.98f) {
+        // Layer 5: Luminous traveling tip beacon (outer glow + crisp white core)
+        if (clamped < 0.99f) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.95f),
-                radius = baseWidth * 0.72f,
+                color = color.copy(alpha = 0.42f),
+                radius = baseWidth * 1.25f,
                 center = currentEnd
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.96f),
+                radius = baseWidth * 0.66f,
+                center = currentEnd
+            )
+        } else {
+            // Subtle settled cap sheen accents framing the winning line
+            drawCircle(
+                color = Color.White.copy(alpha = 0.65f),
+                radius = baseWidth * 0.26f,
+                center = start
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.65f),
+                radius = baseWidth * 0.26f,
+                center = fullEnd
             )
         }
     }

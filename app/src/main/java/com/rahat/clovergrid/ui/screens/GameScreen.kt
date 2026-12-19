@@ -94,6 +94,7 @@ import com.rahat.clovergrid.ui.components.SoundOnIcon
 import com.rahat.clovergrid.ui.components.SparkleIcon
 import com.rahat.clovergrid.ui.components.UndoIcon
 import com.rahat.clovergrid.ui.components.WinningLineOverlay
+import com.rahat.clovergrid.ui.theme.LocalCloverDarkTheme
 import com.rahat.clovergrid.ui.theme.LocalExpressivePalette
 import com.rahat.clovergrid.ui.theme.MotionTokens
 import com.rahat.clovergrid.ui.theme.expressivePress
@@ -127,6 +128,7 @@ fun GameScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalExpressivePalette.current
+    val isDark = LocalCloverDarkTheme.current
     val language = settings.language
     val isBengali = language == AppLanguage.BENGALI
     val isFinished = uiState.winResult != null
@@ -137,8 +139,8 @@ fun GameScreen(
     }
     val boardSize = uiState.variant.boardSize
 
-    val playerXColor = palette.playerXColor
-    val playerOColor = palette.playerOColor
+    val playerXColor = palette.resolvedPlayerXColor(isDark)
+    val playerOColor = palette.resolvedPlayerOColor(isDark)
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     // Animate winning line drawing progress once a win occurs
@@ -146,17 +148,18 @@ fun GameScreen(
     LaunchedEffect(uiState.winResult) {
         targetLineProgress = if (isWin) 1f else 0f
     }
-    val winLineProgress by animateFloatAsState(
+    val rawWinLineProgress by animateFloatAsState(
         targetValue = targetLineProgress,
         animationSpec = MotionTokens.slowSpatialSpec(),
         label = "winLineProgress",
     )
+    val winLineProgress = rawWinLineProgress.coerceIn(0f, 1f)
 
-    val confettiColors = remember(palette) {
+    val confettiColors = remember(palette, isDark) {
         listOf(
-            palette.playerXColor,
-            palette.playerOColor,
-            palette.accentColor,
+            palette.resolvedPlayerXColor(isDark),
+            palette.resolvedPlayerOColor(isDark),
+            palette.resolvedPlayerOColor(isDark),
             palette.primary,
             palette.secondary,
             palette.tertiary,
@@ -169,7 +172,7 @@ fun GameScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 112.dp),
+                .padding(top = 14.dp, bottom = 116.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top expressive header with turn indicator pill
@@ -189,7 +192,7 @@ fun GameScreen(
                 isBengali = isBengali,
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Mode connected button group: You vs AI / 2 Players
             val modeOptions = remember(isBengali) {
@@ -347,7 +350,7 @@ fun GameScreen(
                     ) {
                         SparkleIcon(
                             modifier = Modifier.size(14.dp),
-                            tint = palette.accentColor,
+                            tint = playerOColor,
                         )
                         Text(
                             text = if (isBengali) {
@@ -355,7 +358,9 @@ fun GameScreen(
                             } else {
                                 "Max 3 marks per player — fading mark disappears next"
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                lineHeight = if (isBengali) 18.sp else 16.sp,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -364,15 +369,15 @@ fun GameScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Primary vibrant action pill (New Round / Play Again)
             Button(
                 onClick = if (isFinished) onNewRound else onReset,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFinished) palette.primary else MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = if (isFinished) palette.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = if (isFinished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = if (isFinished) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
                 modifier = Modifier
@@ -382,7 +387,7 @@ fun GameScreen(
             ) {
                 ResetIcon(
                     modifier = Modifier.size(18.dp),
-                    tint = if (isFinished) palette.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = if (isFinished) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -392,6 +397,7 @@ fun GameScreen(
                         if (isBengali) "নতুন রাউন্ড" else "New Round"
                     },
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
                 )
             }
         }
@@ -500,41 +506,60 @@ private fun GameHeader(
         else -> if (isBengali) "$playerOName এর চাল" else "$playerOName's turn"
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "aiPulse")
-    val dotScale by pulseTransition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1.24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "dotScale",
-    )
-    val dotAlpha by pulseTransition.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "dotAlpha",
-    )
+    val dotScale: Float
+    val dotAlpha: Float
+    if (isAiThinking) {
+        val pulseTransition = rememberInfiniteTransition(label = "aiPulse")
+        val animatedScale by pulseTransition.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1.24f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "dotScale",
+        )
+        val animatedAlpha by pulseTransition.animateFloat(
+            initialValue = 0.5f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "dotAlpha",
+        )
+        dotScale = animatedScale.coerceAtLeast(0f)
+        dotAlpha = animatedAlpha.coerceIn(0f, 1f)
+    } else {
+        dotScale = 1f
+        dotAlpha = 1f
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(end = 12.dp),
+        ) {
             Text(
                 text = if (isBengali) "ক্লোভার গ্রিড" else "Clover Grid",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = if (isBengali) "এক্সপ্রেসিভ টিক ট্যাক টো" else "Expressive Tic Tac Toe",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    lineHeight = if (isBengali) 18.sp else 16.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -543,6 +568,7 @@ private fun GameHeader(
             color = indicatorColor.copy(alpha = 0.14f),
             shape = CircleShape,
             border = BorderStroke(1.dp, indicatorColor.copy(alpha = 0.35f)),
+            modifier = Modifier.widthIn(max = 200.dp),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -552,8 +578,8 @@ private fun GameHeader(
                 Box(
                     modifier = Modifier
                         .size(9.dp)
-                        .scale(if (isAiThinking) dotScale else 1f)
-                        .alpha(if (isAiThinking) dotAlpha else 1f)
+                        .scale(dotScale)
+                        .alpha(dotAlpha)
                         .clip(CircleShape)
                         .background(indicatorColor),
                 )
@@ -715,7 +741,7 @@ private fun ScoreboardRow(
             value = xScore,
             accentColor = xColor,
             isActive = activePlayer == Player.X,
-            badgeText = if (currentStreak >= 2) "🔥$currentStreak" else null,
+            streakCount = if (currentStreak >= 2) currentStreak else 0,
             modifier = Modifier.weight(1f),
         )
         ScoreColumn(
@@ -742,7 +768,7 @@ private fun ScoreColumn(
     accentColor: Color,
     isActive: Boolean,
     modifier: Modifier = Modifier,
-    badgeText: String? = null,
+    streakCount: Int = 0,
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (isActive) {
@@ -781,13 +807,26 @@ private fun ScoreColumn(
                 color = accentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            if (badgeText != null) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accentColor,
-                )
+            if (streakCount >= 2) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    SparkleIcon(
+                        modifier = Modifier.size(11.dp),
+                        tint = accentColor,
+                    )
+                    Text(
+                        text = "$streakCount",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = accentColor,
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -879,25 +918,35 @@ fun ExpressiveGameBoard(
         )
     }
 
-    val pulseTransition = rememberInfiniteTransition(label = "boardPulse")
-    val hintPulse by pulseTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "hintPulse",
-    )
-    val fadeRingPulse by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(550, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "fadeRingPulse",
-    )
+    val needsBoardPulse = hintCellIndex != null || fadingCellIndex != null
+    val hintPulse: Float
+    val fadeRingPulse: Float
+    if (needsBoardPulse) {
+        val pulseTransition = rememberInfiniteTransition(label = "boardPulse")
+        val rawHintPulse by pulseTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.9f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(720, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "hintPulse",
+        )
+        val rawFadeRingPulse by pulseTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "fadeRingPulse",
+        )
+        hintPulse = rawHintPulse.coerceIn(0f, 1f)
+        fadeRingPulse = rawFadeRingPulse.coerceIn(0f, 1f)
+    } else {
+        hintPulse = 0.6f
+        fadeRingPulse = 0.7f
+    }
 
     Box(
         modifier = modifier
@@ -971,7 +1020,7 @@ fun ExpressiveGameBoard(
                 winningLine = winningLine,
                 boardSize = boardSize,
                 color = winningLineColor,
-                progress = winningLineProgress,
+                progress = winningLineProgress.coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -1009,10 +1058,13 @@ private fun BoardCellTile(
         BoardStyle.GLASSY_MIST -> MaterialTheme.colorScheme.surface.copy(alpha = 0.56f)
     }
 
+    val safeHintPulse = hintPulse.coerceIn(0f, 1f)
+    val safeFadeRingPulse = fadeRingPulse.coerceIn(0f, 1f)
+
     val tileColor by animateColorAsState(
         targetValue = when {
             isWinning -> activeAccent.copy(alpha = 0.20f)
-            isHint -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f + 0.12f * hintPulse)
+            isHint -> MaterialTheme.colorScheme.tertiary.copy(alpha = (0.14f + 0.12f * safeHintPulse).coerceIn(0f, 1f))
             isFading -> activeAccent.copy(alpha = 0.10f)
             else -> baseTileColor
         },
@@ -1022,8 +1074,8 @@ private fun BoardCellTile(
 
     val tileBorder: BorderStroke? = when {
         isWinning -> BorderStroke(2.dp, activeAccent.copy(alpha = 0.72f))
-        isFading -> BorderStroke(2.dp, activeAccent.copy(alpha = fadeRingPulse))
-        isHint -> BorderStroke(1.8.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = hintPulse))
+        isFading -> BorderStroke(2.dp, activeAccent.copy(alpha = safeFadeRingPulse))
+        isHint -> BorderStroke(1.8.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = safeHintPulse))
         boardStyle == BoardStyle.CRISP_HAIRLINE -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         boardStyle == BoardStyle.PAPER_GRID -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
         boardStyle == BoardStyle.GLASSY_MIST -> BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
@@ -1034,11 +1086,12 @@ private fun BoardCellTile(
     LaunchedEffect(occupant) {
         targetProgress = if (occupant != Player.NONE) 1f else 0f
     }
-    val pieceProgress by animateFloatAsState(
+    val rawPieceProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = MotionTokens.fastSpatialSpec(),
         label = "pieceProgress",
     )
+    val pieceProgress = rawPieceProgress.coerceAtLeast(0f)
 
     Box(
         modifier = modifier
