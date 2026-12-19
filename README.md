@@ -1,14 +1,14 @@
 # tic-tac-toe--1
 
-> **Zip2Git** অ্যান্ড্রয়েড অ্যাপের মাধ্যমে `CloverGrid-M3E-v1.0.0.zip` থেকে স্বয়ংক্রিয়ভাবে আপলোড করা হয়েছে।
+> **Zip2Git** অ্যান্ড্রয়েড অ্যাপের মাধ্যমে `CloverGrid-M3E-v1.0.1.zip` থেকে স্বয়ংক্রিয়ভাবে আপলোড করা হয়েছে।
 
 ## প্রজেক্ট সারসংক্ষেপ
-- **মোট ফাইল:** 35টি (438.5 KB)
+- **মোট ফাইল:** 35টি (438.7 KB)
 - **ব্রাঞ্চ:** `main`
 - **jsDelivr CDN লিংক:** `https://cdn.jsdelivr.net/gh/nebulax99/tic-tac-toe--1@main/`
 
 ## ফাইল তালিকা
-- `.github/workflows/build-release.yml` (2.9 KB)
+- `.github/workflows/build-release.yml` (3.1 KB)
 - `README.md` (2.3 KB)
 - `app/build.gradle.kts` (3.1 KB)
 - `app/proguard-rules.pro` (460 B)

@@ -12,27 +12,28 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK 37.1 & Build Tools 36.0.0
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-37.1" "build-tools;36.0.0" || true
           if [ ! -d "$ANDROID_HOME/platforms/android-37.1" ] && [ -d "$ANDROID_HOME/platforms/android-37.0" ]; then
             ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37.1"
           fi
 
       - name: Set up Gradle 9.6.0
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.6.0'
 
@@ -49,8 +50,9 @@ jobs:
             echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "KEY_ALIAS=${KEY_ALIAS}" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=${KEY_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Using persistent repository signing keystore."
           else
-            echo "No KEYSTORE_BASE64 secret found; generating fallback RSA-2048 signing keystore."
+            echo "::warning::No KEYSTORE_BASE64 secret found. Generating a temporary RSA-2048 keystore — future APK updates will have a different signature until you add persistent keystore secrets."
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
               -alias clovergrid \
@@ -77,7 +79,7 @@ jobs:
           ls -lh "$APK_OUT"
 
       - name: Upload Signed Release APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CloverGrid-M3E-v1.0.0-release-apk
           path: CloverGrid-M3E-v1.0.0-release.apk
